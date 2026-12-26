@@ -606,6 +606,7 @@ def create_app(db_file: Path | None = None, *, start_proactive: bool | None = No
             "cliAdapters": platform_cli.list_adapters_status(cfg),
             "opsOverview": operations.build_ops_overview(conn, cfg),
             "opsHub": operations.build_ops_hub(conn, cfg),
+            "opsFunnel": operations.build_ops_funnel(conn, cfg, window="7d"),
         }
 
     def _build_lifecycle(cfg: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -1170,6 +1171,114 @@ def create_app(db_file: Path | None = None, *, start_proactive: bool | None = No
     def api_ops_hub() -> dict[str, Any]:
         cfg = config.load_config()
         return {"ok": True, **operations.build_ops_hub(conn, cfg)}
+
+    @app.get("/api/ops/funnel")
+    def api_ops_funnel(window: str = "7d") -> dict[str, Any]:
+        cfg = config.load_config()
+        return {"ok": True, **operations.build_ops_funnel(conn, cfg, window=window)}
+
+    @app.post("/api/ops/groups")
+    def api_ops_group_upsert(req: dict[str, Any]) -> dict[str, Any]:
+        cfg = config.load_config()
+        mc_raw = req.get("memberCount")
+        mc = int(mc_raw) if mc_raw is not None and str(mc_raw).strip() != "" else None
+        iv_raw = req.get("surveyIntervalDays")
+        iv = int(iv_raw) if iv_raw is not None and str(iv_raw).strip() != "" else None
+        de = req.get("dailyEnabled")
+        try:
+            grp = operations.upsert_ops_group(
+                conn,
+                platform=str(req.get("platform") or "douyin"),
+                name=str(req.get("name") or ""),
+                group_id=str(req.get("id") or ""),
+                tier=str(req.get("tier") or "free_local"),
+                member_count=mc,
+                entry_hint=str(req.get("entryHint") or ""),
+                daily_enabled=bool(de) if de is not None else None,
+                survey_interval_days=iv,
+            )
+            win = str(req.get("window") or "7d")
+            return {"ok": True, "group": grp, "funnel": operations.build_ops_funnel(conn, cfg, window=win)}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
+    @app.delete("/api/ops/groups/{group_id}")
+    def api_ops_group_delete(group_id: str, window: str = "7d") -> dict[str, Any]:
+        cfg = config.load_config()
+        deleted = operations.delete_ops_group(conn, group_id)
+        return {"ok": deleted, "funnel": operations.build_ops_funnel(conn, cfg, window=window)}
+
+    @app.post("/api/ops/groups/sync-cdp")
+    async def api_ops_groups_sync_cdp(req: dict[str, Any] | None = None) -> dict[str, Any]:
+        cfg = config.load_config()
+        win = str((req or {}).get("window") or "7d")
+        res = await operations.sync_ops_groups_cdp(conn, cfg)
+        return {**res, "funnel": operations.build_ops_funnel(conn, cfg, window=win)}
+
+    @app.post("/api/ops/groups/broadcast")
+    def api_ops_groups_broadcast(req: dict[str, Any]) -> dict[str, Any]:
+        cfg = config.load_config()
+        gids = req.get("groupIds")
+        res = operations.record_ops_broadcast(
+            conn,
+            kind=str(req.get("kind") or "daily"),
+            group_ids=gids if isinstance(gids, list) else None,
+            title=str(req.get("title") or ""),
+            content=str(req.get("content") or ""),
+        )
+        win = str(req.get("window") or "7d")
+        return {**res, "funnel": operations.build_ops_funnel(conn, cfg, window=win)}
+
+    @app.post("/api/ops/intake/sync")
+    def api_ops_intake_sync(req: dict[str, Any] | None = None) -> dict[str, Any]:
+        body = req or {}
+        cfg = config.load_config()
+        res = operations.sync_consultation_intake(conn, cfg, password=str(body.get("password") or ""))
+        win = str(body.get("window") or "7d")
+        return {**res, "funnel": operations.build_ops_funnel(conn, cfg, window=win)}
+
+    @app.post("/api/ops/intake")
+    def api_ops_intake_upsert(req: dict[str, Any]) -> dict[str, Any]:
+        cfg = config.load_config()
+        topics_raw = req.get("topics")
+        if isinstance(topics_raw, str):
+            topics = [t.strip() for t in topics_raw.replace("，", ",").split(",") if t.strip()]
+        elif isinstance(topics_raw, list):
+            topics = [str(t).strip() for t in topics_raw if str(t).strip()]
+        else:
+            topics = []
+        lead = operations.upsert_ops_intake_lead(
+            conn,
+            lead_id=str(req.get("id") or ""),
+            source=str(req.get("source") or "manual"),
+            name=str(req.get("name") or ""),
+            wechat=str(req.get("wechat") or ""),
+            topics=topics,
+            message=str(req.get("message") or ""),
+            budget_label=str(req.get("budgetLabel") or ""),
+            service_mode=str(req.get("serviceMode") or "demand"),
+            intent_tier=str(req.get("intentTier") or ""),
+            platform=str(req.get("platform") or ""),
+        )
+        win = str(req.get("window") or "7d")
+        return {"ok": True, "lead": lead, "funnel": operations.build_ops_funnel(conn, cfg, window=win)}
+
+    @app.post("/api/ops/intake/{lead_id}/stage")
+    def api_ops_intake_stage(lead_id: str, req: dict[str, Any]) -> dict[str, Any]:
+        cfg = config.load_config()
+        amt_raw = req.get("amount")
+        amt = int(amt_raw) if amt_raw is not None and str(amt_raw).strip() != "" else None
+        try:
+            lead = operations.update_ops_intake_stage(
+                conn,
+                lead_id,
+                stage=str(req.get("stage") or "new"),
+                amount=amt,
+            )
+            win = str(req.get("window") or "7d")
+            return {"ok": True, "lead": lead, "funnel": operations.build_ops_funnel(conn, cfg, window=win)}
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.post("/api/ops/sync")
     async def api_ops_sync(req: dict[str, Any] | None = None) -> dict[str, Any]:

@@ -71,6 +71,18 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "newsletterItemsPath": "",
     "newsletterFeedUrl": "https://park-ai-intel.com/newsletter/feed.xml",
     "newsletterFeedEnabled": True,
+    "opsSurveyUrl": "https://park-ai-intel.com/consultation",
+    "opsSurveyAdminOrigin": "https://park-ai-intel.com",
+    "opsSurveyAdminPassword": "",
+    "opsSurveyIntervalDays": 3,
+    "opsRepoKeyword": "zinan92/park-studio",
+    "opsDailyPublicUrl": "https://park-ai-intel.com/newsletter/",
+    "opsGroupNames": {
+        "douyin": "抖音粉丝群",
+        "xhs": "小红书粉丝群",
+        "channels": "视频号粉丝群",
+        "wechat": "¥199 微信实战群",
+    },
     "obsidianFolders": {
         "newsletter": "006_ai daily newsletter",
         "saved": "002_个人收藏",

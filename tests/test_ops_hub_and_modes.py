@@ -105,3 +105,64 @@ def test_multi_platform_ops_hub_triage_and_actions(tmp_path: Path, monkeypatch) 
     assert rc.json()["client"]["name"] == "Alex"
     assert rc.json()["hub"]["summary"]["needsReplyTotal"] == 2
     conn.close()
+
+
+def test_ops_full_funnel_groups_broadcast_and_intake(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("PARK_STUDIO_DATA", str(tmp_path / "data"))
+    db_file = tmp_path / "data" / "studio.db"
+    client = TestClient(app_mod.create_app(db_file, start_proactive=False))
+    conn = db.connect(db_file)
+
+    # 1. 创建本地粉丝群并模拟昨日基线快照 → 今日新增 +18 人
+    rg = client.post("/api/ops/groups", json={
+        "platform": "douyin",
+        "name": "Park的工作台群",
+        "memberCount": 120,
+        "tier": "free_local",
+    })
+    assert rg.status_code == 200 and rg.json()["ok"] is True
+    gid = rg.json()["group"]["id"]
+    yday = operations._day_offset(1)
+    conn.execute(
+        "INSERT OR REPLACE INTO ops_group_snapshots(group_id, day, member_count, recorded_at) VALUES (?,?,?,?)",
+        (gid, yday, 102, db.now_iso()),
+    )
+    conn.commit()
+
+    f1 = client.get("/api/ops/funnel?window=7d").json()
+    assert f1["stages"]["groups"]["localMembers"] == 120
+    assert f1["stages"]["groups"]["joinedDelta"] == 18
+
+    # 2. 打卡今日 AI 日报 & 定期需求问卷
+    rb1 = client.post("/api/ops/groups/broadcast", json={"kind": "daily", "groupIds": [gid], "title": "今日 AI 日报"})
+    assert rb1.status_code == 200
+    assert rb1.json()["funnel"]["stages"]["cadence"]["dailyDone"] is True
+
+    rb2 = client.post("/api/ops/groups/broadcast", json={"kind": "survey", "groupIds": [gid], "title": "需求问卷"})
+    assert rb2.status_code == 200
+    assert rb2.json()["funnel"]["stages"]["cadence"]["surveyDaysSince"] == 0
+    assert rb2.json()["funnel"]["stages"]["cadence"]["surveyDue"] is False
+
+    # 3. 录入问卷回流线索并推进到付费 1v1 诊断（自动同步 clients 与成交额）
+    rl = client.post("/api/ops/intake", json={
+        "name": "陈老板",
+        "wechat": "chen_boss_01",
+        "topics": ["创业", "事业"],
+        "budgetLabel": "有，想约时间",
+        "serviceMode": "consultation",
+        "message": "有 20 人团队想搭 AI 获客工作流",
+    })
+    assert rl.status_code == 200
+    lid = rl.json()["lead"]["id"]
+    assert rl.json()["funnel"]["stages"]["intake"]["newCount"] == 1
+
+    rs = client.post(f"/api/ops/intake/{lid}/stage", json={"stage": "consult_booked", "amount": 2000})
+    assert rs.status_code == 200
+    ink = rs.json()["funnel"]["stages"]["intake"]
+    assert ink["consultCount"] == 1
+    assert ink["revenueTotal"] == 2000
+
+    # 验证同步写入 clients 表
+    c_row = conn.execute("SELECT name, amount FROM clients WHERE name='陈老板'").fetchone()
+    assert c_row is not None and c_row["amount"] == 2000
+    conn.close()

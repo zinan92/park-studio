@@ -1410,7 +1410,136 @@
     ta.style.height = `${Math.max(22, ta.scrollHeight)}px`;
   }
 
+  let opsFunnelWin = '7d';
+  let opsSurveyTone = 'regular';
+
+  function renderFunnelStripHtml(funnel, activeWin) {
+    const f = funnel || { stages: {} };
+    const st = f.stages || {};
+    const recv = st.received || { total: 0, comments: 0, dms: 0, needsReply: 0 };
+    const hnd = st.handled || { total: 0, replyRate: 0 };
+    const grp = st.groups || { totalGroups: 0, localGroups: 0, localMembers: 0, paidMembers: 0, totalMembers: 0, joinedDelta: 0, joinRate: 0 };
+    const cad = st.cadence || { dailyDate: '', dailyDone: false, dailySentToday: 0, dailyTargetGroups: 0, surveyDue: true, surveyDaysSince: null, surveyIntervalDays: 3 };
+    const ink = st.intake || { windowCount: 0, totalCount: 0, newCount: 0, paidTotal: 0, revenueTotal: 0 };
+
+    const winBtns = [
+      ['today', '今天'],
+      ['yesterday', '昨天'],
+      ['7d', '近 7 天'],
+      ['all', '累计'],
+    ];
+    const dailyLabel = cad.dailyDone ? '今日已发 ✓' : (cad.dailyTargetGroups ? `${cad.dailySentToday}/${cad.dailyTargetGroups} 群` : '今日待发');
+    const surveyLabel = cad.surveyDaysSince === null ? '问卷未发' : (cad.surveyDue ? `距上次 ${cad.surveyDaysSince} 天 · 该发了` : `${cad.surveyDaysSince} 天前发过`);
+
+    return `
+      <section class="ops-funnel-card" aria-label="全链路运营转化总览">
+        <div class="ops-funnel-top">
+          <div class="row" style="gap:8px;align-items:center">
+            <b style="font-size:14px">全链路转化</b>
+            <span class="sub" style="font-size:12px">短视频互动 → 承接回复 → 进本地群 → 日报/问卷 → 微信变现</span>
+          </div>
+          <div class="ops-win-seg" role="group" aria-label="统计时间范围">
+            ${winBtns.map(([k, lab]) => `<button type="button" class="ops-win-btn ${activeWin === k ? 'on' : ''}" data-funnel-win="${k}">${lab}</button>`).join('')}
+          </div>
+        </div>
+        <div class="ops-funnel-steps">
+          <a class="ops-fstep" href="#ops">
+            <div class="ops-fstep-k">① 收到互动</div>
+            <div class="ops-fstep-v">${recv.total}</div>
+            <div class="ops-fstep-sub">评论 ${recv.comments} · 私信 ${recv.dms}</div>
+          </a>
+          <span class="ops-farr" aria-hidden="true">→</span>
+          <a class="ops-fstep" href="#ops">
+            <div class="ops-fstep-k">② 已回复承接</div>
+            <div class="ops-fstep-v">${hnd.total}<small>${hnd.replyRate ? ` ${hnd.replyRate}%` : ''}</small></div>
+            <div class="ops-fstep-sub">待回 ${recv.needsReply} 条</div>
+          </a>
+          <span class="ops-farr" aria-hidden="true">→</span>
+          <a class="ops-fstep" href="#ops/funnel">
+            <div class="ops-fstep-k">③ 粉丝群</div>
+            <div class="ops-fstep-v">${grp.localMembers}${grp.joinedDelta > 0 ? `<small class="good"> +${grp.joinedDelta}</small>` : ''}</div>
+            <div class="ops-fstep-sub">${grp.localGroups ? `${grp.localGroups} 个本地群${grp.joinRate ? ` · 进群率 ${grp.joinRate}%` : ''}` : '点此录入/同步群 ›'}</div>
+          </a>
+          <span class="ops-farr" aria-hidden="true">→</span>
+          <a class="ops-fstep" href="#ops/funnel">
+            <div class="ops-fstep-k">④ 群内推送</div>
+            <div class="ops-fstep-v ${cad.dailyDone ? 'ok' : 'wait'}">${dailyLabel}</div>
+            <div class="ops-fstep-sub ${cad.surveyDue ? 'warn' : ''}">${PS.esc(surveyLabel)}</div>
+          </a>
+          <span class="ops-farr" aria-hidden="true">→</span>
+          <a class="ops-fstep accent" href="#ops/funnel">
+            <div class="ops-fstep-k">⑤ 问卷回流 / 变现</div>
+            <div class="ops-fstep-v">${ink.windowCount}<small>${ink.revenueTotal ? ` · ¥${ink.revenueTotal.toLocaleString()}` : ''}</small></div>
+            <div class="ops-fstep-sub">${ink.newCount ? `待加微信 ${ink.newCount} 人` : `累计 ${ink.totalCount} 份 · 成交 ${ink.paidTotal}`}</div>
+          </a>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderTodayCadenceBar(funnel) {
+    const cad = funnel?.stages?.cadence || {};
+    const dailyDate = cad.dailyDate || '';
+    const surveyDue = cad.surveyDue !== false;
+    const surveyHint = cad.surveyDaysSince === null
+      ? '尚未记录问卷投放，建议今天在各群发一次'
+      : (surveyDue ? `距上次群发已过 ${cad.surveyDaysSince} 天，今天适合发一次` : `${cad.surveyDaysSince} 天前发过（每 ${cad.surveyIntervalDays || 3} 天一次）`);
+    return `
+      <section class="ops-today-bar" aria-label="今日群运营动作">
+        <div class="ops-today-item">
+          <div class="ops-today-meta">
+            <span class="ops-today-dot ${cad.dailyDone ? 'done' : 'todo'}"></span>
+            <b>每日 AI 日报</b>
+            <span class="sub">${PS.esc(dailyDate ? `${dailyDate} · ` : '')}${cad.dailyDone ? '今日已发群 ✓' : '待发给各平台粉丝群'}</span>
+          </div>
+          <div class="row" style="gap:6px">
+            <button type="button" class="ops-toggle" id="btnQuickCopyDaily">复制群发日报</button>
+            ${cad.dailyDone ? '<span class="ops-done-tag">✓ 已打卡</span>' : '<button type="button" class="ops-go-btn" id="btnQuickMarkDaily">标记今日已发 ✓</button>'}
+          </div>
+        </div>
+        <div class="ops-today-sep"></div>
+        <div class="ops-today-item">
+          <div class="ops-today-meta">
+            <span class="ops-today-dot ${surveyDue ? 'todo' : 'done'}"></span>
+            <b>定期发需求问卷</b>
+            <span class="sub">${PS.esc(surveyHint)}</span>
+          </div>
+          <div class="row" style="gap:6px">
+            <button type="button" class="ops-toggle" id="btnQuickCopySurvey">复制问卷文案</button>
+            <button type="button" class="ops-toggle" id="btnQuickMarkSurvey">标记已发 ✓</button>
+            <a class="ops-toggle" href="#ops/funnel" style="text-decoration:none;display:inline-flex;align-items:center">管理群与问卷 ›</a>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  async function refreshOpsFunnel(win) {
+    opsFunnelWin = win || opsFunnelWin || '7d';
+    const res = await PS.api('GET', `/api/ops/funnel?window=${encodeURIComponent(opsFunnelWin)}`);
+    PS.S.opsFunnel = res;
+    PS.save();
+    return res;
+  }
+
+  function bindFunnelWindowButtons(main, rerender) {
+    main.querySelectorAll('[data-funnel-win]').forEach(btn => {
+      btn.onclick = async () => {
+        const w = btn.dataset.funnelWin;
+        if (w === opsFunnelWin) return;
+        opsFunnelWin = w;
+        try {
+          await refreshOpsFunnel(w);
+          rerender();
+        } catch (err) {
+          PS.toast(err.message || '切换时间范围失败', 'warn');
+        }
+      };
+    });
+  }
+
   PS.pages.ops = function (subPlat = '') {
+    if (subPlat === 'funnel') return PS.pages.opsFunnel();
     const platKey = ['xhs', 'douyin', 'channels', 'x'].includes(subPlat) ? subPlat : '';
     const hub = PS.S.opsHub || {
       platforms: [
@@ -1525,6 +1654,8 @@
     const main = PS.shell(activeRoute, crumbs, `
       <div class="ops-wrap">
         ${topStripHtml}
+        ${!platKey ? renderFunnelStripHtml(PS.S.opsFunnel, opsFunnelWin) : ''}
+        ${!platKey ? renderTodayCadenceBar(PS.S.opsFunnel) : ''}
 
         <section class="ops-sheet">
           <div class="ops-sheet-bar">
@@ -1551,6 +1682,8 @@
         </section>
 
         <div class="ops-foot-links">
+          <a href="#ops/funnel">粉丝群 & 问卷漏斗</a>
+          <span>·</span>
           <a href="#ops-avatar">抖音 AI 分身</a>
           <span>·</span>
           <a href="#clients">客户线索 ${(PS.S.clients || []).length ? `(${PS.S.clients.length})` : ''}</a>
@@ -1559,6 +1692,46 @@
         </div>
       </div>
     `, 'mid');
+
+    if (!platKey) {
+      bindFunnelWindowButtons(main, () => PS.pages.ops(''));
+      main.querySelector('#btnQuickCopyDaily')?.addEventListener('click', async () => {
+        const draft = PS.S.opsFunnel?.stages?.cadence?.dailyDraft || '';
+        if (!draft) return PS.toast('暂无最新日报内容', 'warn');
+        try { await navigator.clipboard.writeText(draft); PS.toast('已复制今日 AI 日报（群发版），去抖音群/小红书群粘贴即可 ✓', 'good'); }
+        catch { PS.toast('复制失败，请进「群与问卷」手动复制', 'warn'); }
+      });
+      main.querySelector('#btnQuickMarkDaily')?.addEventListener('click', async e => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const cad = PS.S.opsFunnel?.stages?.cadence || {};
+          const res = await PS.api('POST', '/api/ops/groups/broadcast', { kind: 'daily', title: cad.dailyTitle || '', content: cad.dailyDraft || '', window: opsFunnelWin });
+          if (res.funnel) PS.S.opsFunnel = res.funnel;
+          PS.save();
+          PS.toast('已打卡：今日 AI 日报已发群 ✓', 'good');
+          PS.pages.ops('');
+        } catch (err) { btn.disabled = false; PS.toast(err.message || '打卡失败', 'warn'); }
+      });
+      main.querySelector('#btnQuickCopySurvey')?.addEventListener('click', async () => {
+        const drafts = PS.S.opsFunnel?.stages?.cadence?.surveyDrafts || [];
+        const txt = drafts[0]?.text || 'https://park-ai-intel.com/consultation';
+        try { await navigator.clipboard.writeText(txt); PS.toast('已复制需求问卷群发文案 ✓', 'good'); }
+        catch { PS.toast('复制失败，请进「群与问卷」手动复制', 'warn'); }
+      });
+      main.querySelector('#btnQuickMarkSurvey')?.addEventListener('click', async e => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        try {
+          const drafts = PS.S.opsFunnel?.stages?.cadence?.surveyDrafts || [];
+          const res = await PS.api('POST', '/api/ops/groups/broadcast', { kind: 'survey', title: '需求问卷投放', content: drafts[0]?.text || '', window: opsFunnelWin });
+          if (res.funnel) PS.S.opsFunnel = res.funnel;
+          PS.save();
+          PS.toast('已记录本次需求问卷群发 ✓', 'good');
+          PS.pages.ops('');
+        } catch (err) { btn.disabled = false; PS.toast(err.message || '记录失败', 'warn'); }
+      });
+    }
 
     main.querySelectorAll('.ops-suggest-input').forEach(ta => {
       autoFitTa(ta);
@@ -1642,6 +1815,7 @@
         });
         if (res.hub) PS.S.opsHub = res.hub;
         if (res.overview) PS.S.opsOverview = res.overview;
+        refreshOpsFunnel(opsFunnelWin).catch(() => {});
         PS.save();
         PS.toast(`已标为回复 ${it.authorName} ✓`, 'good');
         PS.pages.ops(platKey);
@@ -1677,6 +1851,459 @@
         PS.save();
         PS.pages.ops(platKey);
       } catch (err) { PS.toast(err.message || '操作失败', 'warn'); }
+    });
+  };
+
+  // ==================== 7b. 运营 · 群与问卷全链路工作台（#ops/funnel） ====================
+  PS.pages.opsFunnel = function () {
+    const f = PS.S.opsFunnel || { stages: {}, groups: [], leads: [], stageOptions: [], config: {} };
+    const groups = Array.isArray(f.groups) ? f.groups : [];
+    const leads = Array.isArray(f.leads) ? f.leads : [];
+    const stageOpts = Array.isArray(f.stageOptions) && f.stageOptions.length ? f.stageOptions : [
+      { id: 'new', label: '新提交 · 待加微信' },
+      { id: 'wechat_added', label: '已加微信沟通' },
+      { id: 'paid_199', label: '已进 ¥199 实战群' },
+      { id: 'consult_booked', label: '已成交 1v1 诊断' },
+      { id: 'coaching_closed', label: '已成交深度陪跑' },
+      { id: 'archived', label: '归档' },
+    ];
+    const cad = f.stages?.cadence || {};
+    const ink = f.stages?.intake || {};
+    const surveyDrafts = Array.isArray(cad.surveyDrafts) ? cad.surveyDrafts : [];
+    const curSurveyDraft = surveyDrafts.find(x => x.id === opsSurveyTone) || surveyDrafts[0] || { id: 'regular', label: '日常提醒', text: f.config?.surveyUrl || 'https://park-ai-intel.com/consultation' };
+    const platNames = { douyin: '抖音群', xhs: '小红书群', channels: '视频号群', wechat: '微信付费群' };
+    const tierBadge = t => t === 'paid_199' ? '<span class="ops-pill paid">¥199 微信群</span>' : '<span class="ops-pill">站内免费群</span>';
+
+    const main = PS.shell('ops-funnel', [['运营', '#ops'], ['群与问卷', '#ops/funnel']], `
+      <div class="ops-wrap">
+        ${renderFunnelStripHtml(f, opsFunnelWin)}
+
+        <!-- 1. 本地粉丝群与进群人数追踪 -->
+        <section class="ops-sheet">
+          <div class="ops-sheet-bar">
+            <div class="row" style="gap:8px;align-items:center">
+              <b style="font-size:15px">粉丝群与进群追踪</b>
+              <span class="sub" style="font-size:12px">每天更新人数自动计算「昨日 / 今日新增进群」</span>
+            </div>
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              <button type="button" class="ops-toggle" id="btnDiscoverGroups">从浏览器发现群</button>
+              <button type="button" class="btn primary s" id="btnAddGroup" style="height:28px">+ 添加群</button>
+            </div>
+          </div>
+
+          ${!groups.length ? `
+            <div class="ops-empty">
+              <b>还没有登记粉丝群</b>
+              <p class="sub m0">点「从浏览器发现群」自动扫描你在抖音/小红书建的群，或点「+ 添加群」手动录入各平台本地群和 ¥199 微信群。</p>
+            </div>
+          ` : `
+            <div class="ops-group-list">
+              ${groups.map(g => `
+                <div class="ops-group-row" data-gid="${PS.esc(g.id)}">
+                  <div class="ops-group-main">
+                    ${g.platform !== 'wechat' ? PS.plogo(g.platform, 18) : '<span class="ops-wx-ic">微</span>'}
+                    <div class="min0">
+                      <div class="row" style="gap:6px;flex-wrap:wrap">
+                        <b style="font-size:13.5px">${PS.esc(g.name)}</b>
+                        ${tierBadge(g.tier)}
+                        <span class="sub" style="font-size:11.5px">${PS.esc(platNames[g.platform] || g.platformName || g.platform)}</span>
+                      </div>
+                      <div class="sub" style="font-size:11.5px;margin-top:2px">
+                        日报：${g.dailySentToday ? '<span style="color:var(--good)">今日已发 ✓</span>' : '今日未发'}
+                        · 问卷：${g.daysSinceSurvey === null ? '未发过' : `${g.daysSinceSurvey} 天前`}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="ops-group-num">
+                    <input type="number" min="0" class="ops-count-in" data-group-count="${PS.esc(g.id)}" value="${Number(g.memberCount || 0)}" title="输入当前群人数后按回车保存，自动计算每日进群新增">
+                    <span class="sub" style="font-size:12px">人</span>
+                    ${g.windowDelta > 0 ? `<span class="ops-delta">+${g.windowDelta}</span>` : '<span class="sub" style="font-size:11.5px">±0</span>'}
+                  </div>
+                  <div class="ops-acts">
+                    ${g.openUrl ? `<button type="button" class="ops-toggle" data-open-group-url="${PS.esc(g.openUrl)}" data-open-group-plat="${PS.esc(g.platform)}">进群 ↗</button>` : ''}
+                    <button type="button" class="ops-toggle ${g.dailySentToday ? 'on' : ''}" data-send-daily-one="${PS.esc(g.id)}">${g.dailySentToday ? '日报✓' : '打卡日报'}</button>
+                    <button type="button" class="ops-toggle" data-send-survey-one="${PS.esc(g.id)}">打卡问卷</button>
+                    <button type="button" class="ops-icon-btn ghost-act" data-del-group="${PS.esc(g.id)}" title="移除该群">×</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </section>
+
+        <!-- 2. 群内定期运营：每日 AI 日报 + 定期需求问卷 -->
+        <section class="ops-cadence-grid">
+          <div class="ops-sheet">
+            <div class="ops-sheet-bar">
+              <div class="row" style="gap:8px">
+                <b style="font-size:14.5px">每日 AI 日报 · 群发包</b>
+                <span class="sub mono" style="font-size:12px">${PS.esc(cad.dailyDate || '')}</span>
+              </div>
+              <span class="ops-pill ${cad.dailyDone ? 'ok' : ''}">${cad.dailyDone ? '今日已发 ✓' : '待发群'}</span>
+            </div>
+            <div class="ops-cadence-body">
+              <textarea id="opsDailyDraftTa" rows="7" class="ops-draft-box">${PS.esc(cad.dailyDraft || '')}</textarea>
+              <div class="row" style="gap:6px;flex-wrap:wrap">
+                <button type="button" class="ops-go-btn" id="btnCopyDailyPack">复制日报去发群</button>
+                <button type="button" class="ops-toggle" id="btnMarkAllDaily">全部群标记今日已发 ✓</button>
+                <a class="ops-toggle" href="${PS.esc(cad.dailyUrl || 'https://park-ai-intel.com/newsletter/')}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">打开日报页 ↗</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="ops-sheet">
+            <div class="ops-sheet-bar">
+              <div class="row" style="gap:8px">
+                <b style="font-size:14.5px">需求问卷 · 定期投放</b>
+                <span class="sub" style="font-size:12px">每 ${cad.surveyIntervalDays || 3} 天</span>
+              </div>
+              <span class="ops-pill ${cad.surveyDue ? 'warn' : 'ok'}">${cad.surveyDaysSince === null ? '尚未投放' : (cad.surveyDue ? `已过 ${cad.surveyDaysSince} 天 · 该发了` : `${cad.surveyDaysSince} 天前发过`)}</span>
+            </div>
+            <div class="ops-cadence-body">
+              <div class="row" style="gap:6px;flex-wrap:wrap">
+                ${surveyDrafts.map(d => `<button type="button" class="ops-toggle ${curSurveyDraft.id === d.id ? 'on' : ''}" data-survey-tone="${PS.esc(d.id)}">${PS.esc(d.label)}</button>`).join('')}
+              </div>
+              <textarea id="opsSurveyDraftTa" rows="6" class="ops-draft-box">${PS.esc(curSurveyDraft.text || '')}</textarea>
+              <div class="row" style="gap:6px;flex-wrap:wrap">
+                <button type="button" class="ops-go-btn" id="btnCopySurveyPack">复制问卷文案</button>
+                <button type="button" class="ops-toggle" id="btnMarkAllSurvey">记录今日已投问卷 ✓</button>
+                <a class="ops-toggle" href="${PS.esc(cad.surveyUrl || 'https://park-ai-intel.com/consultation')}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">预览问卷 ↗</a>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 需求问卷回流 & 微信三层变现阶梯 -->
+        <section class="ops-sheet">
+          <div class="ops-sheet-bar">
+            <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">
+              <b style="font-size:15px">需求问卷回流（带着需求与微信号来找你）</b>
+              <span class="sub" style="font-size:12px">待加微信 ${ink.newCount || 0} · ¥199 群 ${ink.paid199Count || 0} · 1v1 诊断 ${ink.consultCount || 0} · 陪跑 ${ink.coachingCount || 0}${ink.revenueTotal ? ` · 累计 ¥${Number(ink.revenueTotal).toLocaleString()}` : ''}</span>
+            </div>
+            <div class="row" style="gap:6px;flex-wrap:wrap">
+              <button type="button" class="ops-toggle" id="btnAddLeadManual">+ 手动登记</button>
+              <button type="button" class="btn primary s" id="btnSyncIntakeWeb" style="height:28px">同步线上问卷</button>
+            </div>
+          </div>
+
+          ${!leads.length ? `
+            <div class="ops-empty">
+              <b>还没有同步到问卷答卷</b>
+              <p class="sub m0">点右上角「同步线上问卷」连接 <code class="mono">park-ai-intel.com/consultation</code> 后台，一键把所有带痛点和微信号的准客户拉进来。</p>
+            </div>
+          ` : `
+            <div class="ops-feed">
+              ${leads.map(ld => {
+                const isPaid = ['paid_199', 'consult_booked', 'coaching_closed'].includes(ld.stage);
+                return `
+                  <article class="ops-lead-row ${ld.stage === 'archived' ? 'done' : ''}" data-lead-id="${PS.esc(ld.id)}">
+                    <div class="ops-row-head">
+                      <div class="ops-who" style="flex-wrap:wrap">
+                        <b class="ops-name">${PS.esc(ld.name || '匿名')}</b>
+                        ${ld.wechat ? `<button type="button" class="ops-wx-chip" data-copy-wx="${PS.esc(ld.wechat)}" title="点击复制微信号">微信：${PS.esc(ld.wechat)} ⎘</button>` : ''}
+                        ${(ld.topics || []).map(t => `<span class="ops-pill">${PS.esc(t)}</span>`).join('')}
+                        ${ld.budgetLabel ? `<span class="ops-pill ${ld.serviceMode === 'consultation' ? 'paid' : ''}">${PS.esc(ld.budgetLabel)}</span>` : ''}
+                        ${ld.submittedAt ? `<span class="ops-time">${PS.esc(ld.submittedAt.slice(0, 10))}</span>` : ''}
+                      </div>
+                      <div class="ops-acts">
+                        <select class="ops-stage-sel ${isPaid ? 'paid' : ''}" data-lead-stage="${PS.esc(ld.id)}">
+                          ${stageOpts.map(so => `<option value="${PS.esc(so.id)}" ${ld.stage === so.id ? 'selected' : ''}>${PS.esc(so.label)}</option>`).join('')}
+                        </select>
+                        ${isPaid ? `<input type="number" min="0" class="ops-amt-in" data-lead-amt="${PS.esc(ld.id)}" value="${Number(ld.amount || 0)}" title="实际成交金额（元），回车保存">` : ''}
+                      </div>
+                    </div>
+                    ${ld.message ? `<div class="ops-said" style="font-size:13.5px">${PS.esc(ld.message)}</div>` : ''}
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </section>
+      </div>
+    `, 'mid');
+
+    bindFunnelWindowButtons(main, () => PS.pages.opsFunnel());
+
+    // 1. 群管理交互
+    main.querySelector('#btnDiscoverGroups')?.addEventListener('click', async e => {
+      const btn = e.currentTarget;
+      btn.disabled = true; btn.textContent = '扫描中…';
+      try {
+        const res = await PS.api('POST', '/api/ops/groups/sync-cdp', { window: opsFunnelWin });
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.toast(res.discovered ? `已从浏览器发现 ${res.discovered} 个本地群 ✓` : (res.error || '未发现包含 Park/工作台 关键词的群，可点「+ 添加群」手动录入'), res.discovered ? 'good' : 'warn');
+        PS.pages.opsFunnel();
+      } catch (err) {
+        btn.disabled = false; btn.textContent = '从浏览器发现群';
+        PS.toast(err.message || '扫描失败', 'warn');
+      }
+    });
+
+    main.querySelector('#btnAddGroup')?.addEventListener('click', () => {
+      PS.modal({
+        title: '添加粉丝群 / 微信付费群',
+        body: `<div class="stack">
+          <div>
+            <label class="sub" style="display:block;margin-bottom:4px">所在平台</label>
+            <select id="ngPlat">
+              <option value="douyin">抖音本地粉丝群</option>
+              <option value="xhs">小红书本地粉丝群</option>
+              <option value="channels">视频号粉丝群</option>
+              <option value="wechat">¥199 微信实战群（付费）</option>
+            </select>
+          </div>
+          <div>
+            <label class="sub" style="display:block;margin-bottom:4px">群名称</label>
+            <input type="text" id="ngName" placeholder="例如：Park的工作台群 / 小红书AI实战群">
+          </div>
+          <div>
+            <label class="sub" style="display:block;margin-bottom:4px">当前人数（之后每天更新一次即可看每日新增进群数）</label>
+            <input type="number" min="0" id="ngCount" value="0">
+          </div>
+        </div>`,
+        foot: `<button class="btn" data-close>取消</button><button class="btn primary" id="ngSave">保存</button>`,
+        onOpen(mb, close) {
+          mb.querySelector('#ngSave').onclick = async () => {
+            const platform = mb.querySelector('#ngPlat').value;
+            const name = mb.querySelector('#ngName').value.trim();
+            const memberCount = Number(mb.querySelector('#ngCount').value || 0);
+            if (!name) return PS.toast('请填写群名称', 'warn');
+            try {
+              const res = await PS.api('POST', '/api/ops/groups', {
+                platform, name, memberCount, tier: platform === 'wechat' ? 'paid_199' : 'free_local', window: opsFunnelWin,
+              });
+              if (res.funnel) PS.S.opsFunnel = res.funnel;
+              PS.save();
+              close();
+              PS.toast(`已添加「${name}」 ✓`, 'good');
+              PS.pages.opsFunnel();
+            } catch (err) { PS.toast(err.message || '保存失败', 'warn'); }
+          };
+        },
+      });
+    });
+
+    main.querySelectorAll('[data-group-count]').forEach(inp => {
+      const saveCount = async () => {
+        const gid = inp.dataset.groupCount;
+        const g = groups.find(x => x.id === gid);
+        if (!g) return;
+        const val = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+        if (val === Number(g.memberCount || 0)) return;
+        try {
+          const res = await PS.api('POST', '/api/ops/groups', {
+            id: gid, platform: g.platform, name: g.name, tier: g.tier, memberCount: val, window: opsFunnelWin,
+          });
+          if (res.funnel) PS.S.opsFunnel = res.funnel;
+          PS.save();
+          PS.toast(`${g.name} 人数已更新为 ${val} 人 ✓`, 'good');
+          PS.pages.opsFunnel();
+        } catch (err) { PS.toast(err.message || '更新失败', 'warn'); }
+      };
+      inp.addEventListener('change', saveCount);
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    });
+
+    main.querySelectorAll('[data-open-group-url]').forEach(b => b.onclick = async () => {
+      try {
+        await PS.api('POST', '/api/ops/open-page', { platform: b.dataset.openGroupPlat, kind: 'dm', url: b.dataset.openGroupUrl });
+        PS.toast('已在专用 Chrome 打开群消息页 ✓', 'good');
+      } catch (err) { PS.toast(err.message || '打开失败', 'warn'); }
+    });
+
+    main.querySelectorAll('[data-send-daily-one]').forEach(b => b.onclick = async () => {
+      const gid = b.dataset.sendDailyOne;
+      const content = main.querySelector('#opsDailyDraftTa')?.value || '';
+      try {
+        const res = await PS.api('POST', '/api/ops/groups/broadcast', { kind: 'daily', groupIds: [gid], title: cad.dailyTitle || '', content, window: opsFunnelWin });
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.toast('已打卡该群今日日报 ✓', 'good');
+        PS.pages.opsFunnel();
+      } catch (err) { PS.toast(err.message || '打卡失败', 'warn'); }
+    });
+
+    main.querySelectorAll('[data-send-survey-one]').forEach(b => b.onclick = async () => {
+      const gid = b.dataset.sendSurveyOne;
+      const content = main.querySelector('#opsSurveyDraftTa')?.value || '';
+      try {
+        const res = await PS.api('POST', '/api/ops/groups/broadcast', { kind: 'survey', groupIds: [gid], title: '需求问卷投放', content, window: opsFunnelWin });
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.toast('已打卡该群问卷投放 ✓', 'good');
+        PS.pages.opsFunnel();
+      } catch (err) { PS.toast(err.message || '打卡失败', 'warn'); }
+    });
+
+    main.querySelectorAll('[data-del-group]').forEach(b => b.onclick = async () => {
+      const gid = b.dataset.delGroup;
+      if (!confirm('确认从运营台移除这个群的追踪记录？')) return;
+      try {
+        const res = await PS.api('DELETE', `/api/ops/groups/${encodeURIComponent(gid)}?window=${encodeURIComponent(opsFunnelWin)}`);
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.pages.opsFunnel();
+      } catch (err) { PS.toast(err.message || '移除失败', 'warn'); }
+    });
+
+    // 2. 日报与问卷文案交互
+    main.querySelector('#btnCopyDailyPack')?.addEventListener('click', async () => {
+      const txt = main.querySelector('#opsDailyDraftTa')?.value || '';
+      try { await navigator.clipboard.writeText(txt); PS.toast('已复制今日 AI 日报（群发版） ✓', 'good'); }
+      catch { PS.toast('复制失败，请手动选中复制', 'warn'); }
+    });
+    main.querySelector('#btnMarkAllDaily')?.addEventListener('click', async e => {
+      const btn = e.currentTarget; btn.disabled = true;
+      try {
+        const content = main.querySelector('#opsDailyDraftTa')?.value || '';
+        const res = await PS.api('POST', '/api/ops/groups/broadcast', { kind: 'daily', title: cad.dailyTitle || '', content, window: opsFunnelWin });
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.toast('已记录：今日 AI 日报已发全部群 ✓', 'good');
+        PS.pages.opsFunnel();
+      } catch (err) { btn.disabled = false; PS.toast(err.message || '记录失败', 'warn'); }
+    });
+
+    main.querySelectorAll('[data-survey-tone]').forEach(b => b.onclick = () => {
+      opsSurveyTone = b.dataset.surveyTone;
+      PS.pages.opsFunnel();
+    });
+    main.querySelector('#btnCopySurveyPack')?.addEventListener('click', async () => {
+      const txt = main.querySelector('#opsSurveyDraftTa')?.value || '';
+      try { await navigator.clipboard.writeText(txt); PS.toast('已复制需求问卷群发文案 ✓', 'good'); }
+      catch { PS.toast('复制失败，请手动选中复制', 'warn'); }
+    });
+    main.querySelector('#btnMarkAllSurvey')?.addEventListener('click', async e => {
+      const btn = e.currentTarget; btn.disabled = true;
+      try {
+        const content = main.querySelector('#opsSurveyDraftTa')?.value || '';
+        const res = await PS.api('POST', '/api/ops/groups/broadcast', { kind: 'survey', title: curSurveyDraft.label || '需求问卷投放', content, window: opsFunnelWin });
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.toast('已记录本次需求问卷投放 ✓', 'good');
+        PS.pages.opsFunnel();
+      } catch (err) { btn.disabled = false; PS.toast(err.message || '记录失败', 'warn'); }
+    });
+
+    // 3. 问卷回流 & 阶段推进
+    main.querySelector('#btnSyncIntakeWeb')?.addEventListener('click', async e => {
+      const runSync = async pwd => {
+        const btn = e.currentTarget;
+        const old = btn.textContent;
+        btn.disabled = true; btn.textContent = '同步中…';
+        try {
+          const res = await PS.api('POST', '/api/ops/intake/sync', { password: pwd || '', window: opsFunnelWin });
+          if (res.funnel) PS.S.opsFunnel = res.funnel;
+          PS.save();
+          if (res.ok) {
+            PS.toast(`已同步 ${res.synced} 份线上需求问卷 ✓`, 'good');
+            PS.pages.opsFunnel();
+          } else {
+            btn.disabled = false; btn.textContent = old;
+            PS.toast(res.error || '同步失败', 'warn');
+          }
+        } catch (err) {
+          btn.disabled = false; btn.textContent = old;
+          PS.toast(err.message || '同步失败', 'warn');
+        }
+      };
+      if (f.config?.hasAdminPassword) {
+        await runSync('');
+      } else {
+        PS.modal({
+          title: '连接 park-ai-intel.com 问卷后台',
+          body: `<div class="stack">
+            <p class="sub m0">输入一次 <code class="mono">/consultation-admin</code> 的访问密码（仅保存在本机配置文件，之后点按钮一键同步）。</p>
+            <input type="password" id="intakePwdIn" placeholder="输入问卷后台密码">
+          </div>`,
+          foot: `<button class="btn" data-close>取消</button><button class="btn primary" id="intakePwdGo">连接并同步</button>`,
+          onOpen(mb, close) {
+            mb.querySelector('#intakePwdGo').onclick = async () => {
+              const pwd = mb.querySelector('#intakePwdIn').value.trim();
+              if (!pwd) return PS.toast('请输入密码', 'warn');
+              close();
+              await runSync(pwd);
+            };
+          },
+        });
+      }
+    });
+
+    main.querySelector('#btnAddLeadManual')?.addEventListener('click', () => {
+      PS.modal({
+        title: '登记一位高意向需求客户',
+        body: `<div class="stack">
+          <div class="sys-2col">
+            <div><label class="sub" style="display:block;margin-bottom:4px">称呼</label><input type="text" id="mlName" placeholder="如：王总 / 小林"></div>
+            <div><label class="sub" style="display:block;margin-bottom:4px">微信号</label><input type="text" id="mlWx" placeholder="对方微信号"></div>
+          </div>
+          <div><label class="sub" style="display:block;margin-bottom:4px">意向层级</label>
+            <select id="mlBudget">
+              <option value="有，想约时间">想约 1v1 诊断（¥1,000+）</option>
+              <option value="¥199 微信实战群">想进 ¥199 微信实战群</option>
+              <option value="深度陪跑咨询">高客单深度陪跑意向</option>
+              <option value="免费登记需求">免费登记需求</option>
+            </select>
+          </div>
+          <div><label class="sub" style="display:block;margin-bottom:4px">对方痛点与背景</label><textarea id="mlMsg" rows="3" placeholder="对方在做什么业务、卡在哪里…"></textarea></div>
+        </div>`,
+        foot: `<button class="btn" data-close>取消</button><button class="btn primary" id="mlSave">保存</button>`,
+        onOpen(mb, close) {
+          mb.querySelector('#mlSave').onclick = async () => {
+            const name = mb.querySelector('#mlName').value.trim();
+            if (!name) return PS.toast('请填写称呼', 'warn');
+            const budgetLabel = mb.querySelector('#mlBudget').value;
+            try {
+              const res = await PS.api('POST', '/api/ops/intake', {
+                name,
+                wechat: mb.querySelector('#mlWx').value.trim(),
+                budgetLabel,
+                serviceMode: budgetLabel.includes('1v1') ? 'consultation' : 'demand',
+                message: mb.querySelector('#mlMsg').value.trim(),
+                window: opsFunnelWin,
+              });
+              if (res.funnel) PS.S.opsFunnel = res.funnel;
+              PS.save();
+              close();
+              PS.toast(`已登记 ${name} ✓`, 'good');
+              PS.pages.opsFunnel();
+            } catch (err) { PS.toast(err.message || '登记失败', 'warn'); }
+          };
+        },
+      });
+    });
+
+    main.querySelectorAll('[data-copy-wx]').forEach(b => b.onclick = async () => {
+      const wx = b.dataset.copyWx;
+      try { await navigator.clipboard.writeText(wx); PS.toast(`已复制微信号：${wx} ✓`, 'good'); }
+      catch { PS.toast('复制失败，请手动选中', 'warn'); }
+    });
+
+    main.querySelectorAll('[data-lead-stage]').forEach(sel => sel.onchange = async () => {
+      const lid = sel.dataset.leadStage;
+      const stage = sel.value;
+      try {
+        const res = await PS.api('POST', `/api/ops/intake/${encodeURIComponent(lid)}/stage`, { stage, window: opsFunnelWin });
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.toast('跟进阶段已更新 ✓', 'good');
+        PS.pages.opsFunnel();
+      } catch (err) { PS.toast(err.message || '更新失败', 'warn'); }
+    });
+
+    main.querySelectorAll('[data-lead-amt]').forEach(inp => inp.onchange = async () => {
+      const lid = inp.dataset.leadAmt;
+      const ld = leads.find(x => x.id === lid);
+      if (!ld) return;
+      const amt = Math.max(0, parseInt(inp.value || '0', 10) || 0);
+      try {
+        const res = await PS.api('POST', `/api/ops/intake/${encodeURIComponent(lid)}/stage`, { stage: ld.stage, amount: amt, window: opsFunnelWin });
+        if (res.funnel) PS.S.opsFunnel = res.funnel;
+        PS.save();
+        PS.toast(`成交金额已更新为 ¥${amt.toLocaleString()} ✓`, 'good');
+        PS.pages.opsFunnel();
+      } catch (err) { PS.toast(err.message || '更新失败', 'warn'); }
     });
   };
 

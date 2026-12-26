@@ -291,11 +291,12 @@
   function wsListForMode(mode) {
     if (mode === 'ops') {
       return [
-        { key: 'ops',          name: '总览',   icon: 'dashboard', def: '#ops' },
-        { key: 'ops-xhs',      name: '小红书', icon: 'star',      def: '#ops/xhs' },
-        { key: 'ops-douyin',   name: '抖音',   icon: 'film',      def: '#ops/douyin' },
-        { key: 'ops-channels', name: '视频号', icon: 'send',      def: '#ops/channels' },
-        { key: 'ops-x',        name: 'X',      icon: 'globe',     def: '#ops/x' },
+        { key: 'ops',          name: '总览',     icon: 'dashboard', def: '#ops' },
+        { key: 'ops-funnel',   name: '群与问卷', icon: 'users',     def: '#ops/funnel' },
+        { key: 'ops-xhs',      name: '小红书',   icon: 'star',      def: '#ops/xhs' },
+        { key: 'ops-douyin',   name: '抖音',     icon: 'film',      def: '#ops/douyin' },
+        { key: 'ops-channels', name: '视频号',   icon: 'send',      def: '#ops/channels' },
+        { key: 'ops-x',        name: 'X',        icon: 'globe',     def: '#ops/x' },
       ];
     }
     if (mode === 'content') {
@@ -320,7 +321,7 @@
   function wsOf(active) {
     const mode = PS.getAppMode();
     if (mode === 'ops') {
-      if (['ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(active)) return active;
+      if (['ops-funnel', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(active)) return active;
       if (['ops', 'ops-avatar', 'clients'].includes(active)) return 'ops';
       if (['ceo', 'wendy'].includes(active)) return 'ceo';
       return 'sys';
@@ -338,7 +339,7 @@
     if (['source', 'feed', 'chai', 'pool', 'write', 'audit', 'scripts', 'done'].includes(active)) return 'topic';
     if (['cut-todo', 'cut', 'cut-done', 'materials'].includes(active)) return 'cut';
     if (['pub-todo', 'pub-pack', 'pub-confirm', 'pub-sent'].includes(active)) return 'publish';
-    if (['ops', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x', 'ops-avatar', 'clients'].includes(active)) return 'ops';
+    if (['ops', 'ops-funnel', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x', 'ops-avatar', 'clients'].includes(active)) return 'ops';
     if (['business', 'dashboard', 'home', 'pipeline', 'review', 'conversion'].includes(active)) return 'business';
     if (['ceo', 'wendy'].includes(active)) return 'ceo';
     return 'today';
@@ -422,11 +423,12 @@
         { id: 'conversion', label: '转化归因',            href: '#conversion', on: active === 'conversion' },
       ];
     }
-    if (['ops', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(ws)) {
+    if (['ops', 'ops-funnel', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(ws)) {
       if (PS.getAppMode() === 'ops') return [];
       const needN = Number(PS.S.opsHub?.summary?.needsReplyTotal ?? PS.S.opsOverview?.funnel?.highIntentPending ?? 0);
       return [
         { id: 'ops',        label: '聚合收件箱',     href: '#ops',        on: ['ops', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(active), count: needN ? `${needN} 待回复` : '', hot: !!needN },
+        { id: 'ops-funnel', label: '群与问卷漏斗',   href: '#ops/funnel', on: active === 'ops-funnel' },
         { id: 'ops-avatar', label: 'AI 分身控制台',  href: '#ops-avatar', on: active === 'ops-avatar' },
         { id: 'clients',    label: '咨询客户 CRM',   href: '#clients',    on: active === 'clients', count: clientN || '' },
       ];
@@ -777,6 +779,15 @@
         }
       }
     }
+    const funnel = PS.S.opsFunnel;
+    if (funnel) {
+      const fBadge = document.querySelector('#mainPill [data-badge="ops-funnel"]');
+      const newIntake = Number(funnel.stages?.intake?.newCount || 0);
+      if (fBadge) {
+        fBadge.hidden = !newIntake;
+        fBadge.textContent = newIntake ? String(newIntake) : '';
+      }
+    }
     const unread = (PS.S.notifications || []).filter(n => !n.read).length;
     const bellBadge = document.getElementById('bellBadge');
     if (bellBadge) {
@@ -997,6 +1008,7 @@
       if (b.appMode) PS.S.appMode = b.appMode;
       if (b.opsOverview) PS.S.opsOverview = b.opsOverview;
       if (b.opsHub) PS.S.opsHub = b.opsHub;
+      if (b.opsFunnel) PS.S.opsFunnel = b.opsFunnel;
       if (b.proactive) PS.S.proactive = b.proactive;
       PS.S.needsOnboarding = !!b.needsOnboarding;
       PS.lastSyncError = '';

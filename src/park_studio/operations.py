@@ -1242,6 +1242,53 @@ def ensure_ops_hub_tables(conn: sqlite3.Connection) -> None:
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS ops_groups (
+            id TEXT PRIMARY KEY,
+            platform TEXT NOT NULL,
+            name TEXT NOT NULL,
+            tier TEXT NOT NULL DEFAULT 'free_local',
+            member_count INTEGER NOT NULL DEFAULT 0,
+            entry_hint TEXT NOT NULL DEFAULT '',
+            daily_enabled INTEGER NOT NULL DEFAULT 1,
+            survey_interval_days INTEGER NOT NULL DEFAULT 3,
+            last_daily_sent_at TEXT NOT NULL DEFAULT '',
+            last_survey_sent_at TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ops_group_snapshots (
+            group_id TEXT NOT NULL,
+            day TEXT NOT NULL,
+            member_count INTEGER NOT NULL DEFAULT 0,
+            recorded_at TEXT NOT NULL,
+            PRIMARY KEY (group_id, day)
+        );
+        CREATE TABLE IF NOT EXISTS ops_group_broadcasts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            group_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            day TEXT NOT NULL,
+            title TEXT NOT NULL DEFAULT '',
+            content TEXT NOT NULL DEFAULT '',
+            sent_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS ops_intake_leads (
+            id TEXT PRIMARY KEY,
+            source TEXT NOT NULL DEFAULT 'consultation_web',
+            name TEXT NOT NULL DEFAULT '',
+            wechat TEXT NOT NULL DEFAULT '',
+            topics_json TEXT NOT NULL DEFAULT '[]',
+            message TEXT NOT NULL DEFAULT '',
+            budget_label TEXT NOT NULL DEFAULT '',
+            service_mode TEXT NOT NULL DEFAULT 'demand',
+            intent_tier TEXT NOT NULL DEFAULT 'free',
+            stage TEXT NOT NULL DEFAULT 'new',
+            amount INTEGER NOT NULL DEFAULT 0,
+            platform TEXT NOT NULL DEFAULT '',
+            client_id INTEGER DEFAULT NULL,
+            submitted_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
         """
     )
 
@@ -1533,10 +1580,16 @@ def build_personalized_reply(
 
     hi = f"{name}你好，" if name else "你好，"
     bg = f"看你在做{bio_tag}，" if bio_tag else ""
+    group_label = {"douyin": "抖音粉丝群", "xhs": "小红书粉丝群", "channels": "视频号粉丝群"}.get(platform, "粉丝群")
     dm_tail = "方便直接在这里发我两句话聊聊你现在的现状吗？" if is_dm else "方便点头像私信发我两句话说说你现在的方向吗？"
 
     # 1. 明确问咨询交付 / 怎么收费 / 咨询解决什么问题
     if any(k in low for k in ("交付", "解答什么", "咨询", "陪跑", "1v1", "一对一", "多少钱", "报价", "收费", "定价")):
+        if platform in ("douyin", "xhs"):
+            return {
+                "hint": f"讲清交付边界 + 导进{group_label}置顶问卷",
+                "text": f"{hi}{bg}我的 1v1 咨询核心交付就两件事：帮你定出能收钱的后端产品结构，再拆出可执行的前端获客路径。点我头像进{group_label}，群公告里有 1 分钟需求表，填完我先看你背景再联系。",
+            }
         return {
             "hint": "直答交付边界 + 邀说现状",
             "text": f"{hi}{bg}我的 1v1 咨询不是泛泛聊天，核心交付就两件事：帮你定出能收钱的后端产品结构，再拆出可执行的前端获客路径。{dm_tail}",
@@ -1549,28 +1602,38 @@ def build_personalized_reply(
             "text": f"{hi}{bg}很欢迎交流，{dm_tail.replace('方向', '合作场景和目标')}",
         }
 
-    # 3. 求工作台 / 开源地址 / GitHub
-    if any(k in low for k in ("工作台", "开源", "github", "park studio")):
-        if is_dm:
+    # 3. 求工作台 / 开源地址 / GitHub / 进群
+    if any(k in low for k in ("工作台", "开源", "github", "park studio", "进群", "加群", "三群")):
+        if platform in ("douyin", "xhs"):
+            if is_dm:
+                return {
+                    "hint": f"给开源名 + 导进{group_label} + 问场景",
+                    "text": f"{hi}{bg}开源工作台在 GitHub 搜 zinan92/park-studio，上手指南和每天 AI 日报我都放在主页{group_label}公告里了，点我头像就能进。顺便问下，你主要是自己做自媒体，还是给现有业务提效？",
+                }
             return {
-                "hint": "发开源工作台 + 顺手问场景",
-                "text": f"{hi}{bg}Park Studio 开源工作台的地址和上手步骤我这就发你；顺便问下你现在是自己在做内容，还是想用 AI 搭产品变现？",
+                "hint": f"站内导进{group_label}（零风控）",
+                "text": f"{hi}{bg}工作台开源地址、上手指南和每天的 AI 日报都在我主页{group_label}公告里，直接点头像进群就能领，卡在哪一步群里说～",
             }
         return {
-            "hint": "给工作台私信口令 + 问卡点",
-            "text": f"{hi}{bg}开源工作台的地址和上手说明直接点头像私信发「工作台」就行，顺便也可以说说你现在卡在哪一步。",
+            "hint": "发开源工作台 + 顺手问场景",
+            "text": f"{hi}{bg}开源工作台在 GitHub 搜 zinan92/park-studio 就能用；顺便问下你现在是自己在做内容，还是想用 AI 搭产品变现？",
         }
 
     # 4. 求清单 / 资料 / 教程 / 怎么部署
     if any(k in low for k in _LIST_KEYWORDS) or intent_tag == "求清单/教程":
-        if is_dm:
+        if platform in ("douyin", "xhs"):
+            if is_dm:
+                return {
+                    "hint": f"导进{group_label}领资料 + 问场景",
+                    "text": f"{hi}{bg}整理好的资料和每天 AI 日报我都放在主页{group_label}公告里了，点我头像就能进；顺便问下你现在是自己做内容，还是想给现有业务搭获客/提效？",
+                }
             return {
-                "hint": "兑现资料 + 顺手问场景",
-                "text": f"{hi}{bg}整理好的资料和步骤我这就发你；顺便问下你现在是自己做内容，还是想用 AI 搭产品变现？",
+                "hint": f"站内导进{group_label}（零风控）",
+                "text": f"{hi}{bg}整理好的清单和说明我都放在主页{group_label}公告里了，直接点头像进群就能领，顺便也可以说说你现在卡在哪一步。",
             }
         return {
-            "hint": "给私信口令 + 顺手问场景",
-            "text": f"{hi}{bg}整理好的清单和说明直接点头像私信发「清单」就行，顺便也可以说说你现在卡在哪一步。",
+            "hint": "兑现资料 + 顺手问场景",
+            "text": f"{hi}{bg}整理好的资料和步骤我这就发你；顺便问下你现在是自己做内容，还是想用 AI 搭产品变现？",
         }
 
     # 4. 痛点 / 变现 / 流量提问
@@ -2628,4 +2691,912 @@ async def scan_all_ops_cdp(conn: sqlite3.Connection, cfg: dict[str, Any] | None 
         "ok": True,
         "results": results,
         "hub": build_ops_hub(conn, cfg),
+    }
+
+
+# ==================== 全链路运营转化驾驶舱（互动 → 回复 → 粉丝群 → 日报/问卷 → 微信变现） ====================
+
+OPS_GROUP_PLATFORMS: dict[str, dict[str, str]] = {
+    "douyin": {"id": "douyin", "name": "抖音群", "openUrl": "https://creator.douyin.com/creator-micro/data/following/chat"},
+    "xhs": {"id": "xhs", "name": "小红书群", "openUrl": "https://www.xiaohongshu.com/chat?channel_id=&channel_type=web_engagement_notification_page"},
+    "channels": {"id": "channels", "name": "视频号群", "openUrl": "https://channels.weixin.qq.com/platform/private_msg"},
+    "wechat": {"id": "wechat", "name": "微信付费群", "openUrl": ""},
+}
+
+OPS_INTAKE_STAGES: tuple[dict[str, Any], ...] = (
+    {"id": "new", "label": "新提交 · 待加微信", "paid": False, "defaultAmount": 0},
+    {"id": "wechat_added", "label": "已加微信沟通", "paid": False, "defaultAmount": 0},
+    {"id": "paid_199", "label": "已进 ¥199 实战群", "paid": True, "defaultAmount": 199},
+    {"id": "consult_booked", "label": "已成交 1v1 诊断", "paid": True, "defaultAmount": 1000},
+    {"id": "coaching_closed", "label": "已成交深度陪跑", "paid": True, "defaultAmount": 20000},
+    {"id": "archived", "label": "暂不匹配 / 归档", "paid": False, "defaultAmount": 0},
+)
+OPS_INTAKE_STAGE_MAP: dict[str, dict[str, Any]] = {s["id"]: s for s in OPS_INTAKE_STAGES}
+
+
+def _today_str() -> str:
+    return datetime.now().strftime("%Y-%m-%d")
+
+
+def _day_offset(days: int) -> str:
+    from datetime import timedelta
+    return (datetime.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+
+
+def _window_bounds(window: str) -> tuple[int, int, str, str]:
+    """返回时间窗口的 (start_ts, end_ts, start_day, end_day)（均按本机时区自然日）。"""
+    from datetime import timedelta
+    w = (window or "7d").strip().lower()
+    now_dt = datetime.now()
+    today_0 = now_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    if w == "today":
+        start_dt = today_0
+        end_dt = now_dt + timedelta(seconds=1)
+    elif w == "yesterday":
+        start_dt = today_0 - timedelta(days=1)
+        end_dt = today_0
+    elif w == "all":
+        start_dt = datetime(2020, 1, 1)
+        end_dt = now_dt + timedelta(seconds=1)
+    else:  # 7d
+        start_dt = today_0 - timedelta(days=6)
+        end_dt = now_dt + timedelta(seconds=1)
+    return (
+        int(start_dt.timestamp()),
+        int(end_dt.timestamp()),
+        start_dt.strftime("%Y-%m-%d"),
+        (end_dt - timedelta(seconds=1)).strftime("%Y-%m-%d"),
+    )
+
+
+def _parse_iso_to_ts(raw: str) -> int:
+    s = str(raw or "").strip()
+    if not s:
+        return 0
+    try:
+        if s.endswith("Z"):
+            return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+        return int(datetime.fromisoformat(s.replace(" ", "T")).timestamp())
+    except Exception:
+        try:
+            return int(datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S").timestamp())
+        except Exception:
+            return 0
+
+
+def upsert_ops_group(
+    conn: sqlite3.Connection,
+    *,
+    platform: str,
+    name: str,
+    group_id: str = "",
+    tier: str = "free_local",
+    member_count: int | None = None,
+    entry_hint: str = "",
+    daily_enabled: bool | None = None,
+    survey_interval_days: int | None = None,
+) -> dict[str, Any]:
+    """新增或更新一个本地粉丝群 / 微信付费群，并自动落今日人数快照以计算每日新增进群数。"""
+    import hashlib as _hl
+    ensure_ops_hub_tables(conn)
+    pid = (platform or "douyin").strip().lower()
+    if pid not in OPS_GROUP_PLATFORMS:
+        pid = "douyin"
+    clean_name = (name or "").strip()[:60]
+    if not clean_name:
+        raise ValueError("群名称不能为空")
+    gid = (group_id or "").strip() or f"{pid}_{_hl.sha1(f'{pid}:{clean_name}'.encode()).hexdigest()[:10]}"
+    tier_val = "paid_199" if tier == "paid_199" or pid == "wechat" else "free_local"
+    now_iso = db.now_iso()
+    today = _today_str()
+
+    ex = conn.execute("SELECT * FROM ops_groups WHERE id=?", (gid,)).fetchone()
+    if ex:
+        new_count = int(member_count) if member_count is not None and int(member_count) >= 0 else int(ex["member_count"] or 0)
+        new_daily = int(1 if daily_enabled else 0) if daily_enabled is not None else int(ex["daily_enabled"] or 1)
+        new_interval = max(1, int(survey_interval_days)) if survey_interval_days is not None else int(ex["survey_interval_days"] or 3)
+        new_hint = entry_hint if entry_hint != "" else str(ex["entry_hint"] or "")
+        conn.execute(
+            """UPDATE ops_groups
+               SET platform=?, name=?, tier=?, member_count=?, entry_hint=?,
+                   daily_enabled=?, survey_interval_days=?, updated_at=?
+               WHERE id=?""",
+            (pid, clean_name, tier_val, new_count, new_hint, new_daily, new_interval, now_iso, gid),
+        )
+    else:
+        new_count = max(0, int(member_count or 0))
+        new_daily = 1 if (daily_enabled is None or daily_enabled) else 0
+        new_interval = max(1, int(survey_interval_days or 3))
+        conn.execute(
+            """INSERT INTO ops_groups(
+                 id, platform, name, tier, member_count, entry_hint,
+                 daily_enabled, survey_interval_days, last_daily_sent_at, last_survey_sent_at,
+                 created_at, updated_at
+               ) VALUES (?,?,?,?,?,?,?,?, '', '', ?, ?)""",
+            (gid, pid, clean_name, tier_val, new_count, entry_hint, new_daily, new_interval, now_iso, now_iso),
+        )
+
+    if member_count is not None and int(member_count) >= 0:
+        conn.execute(
+            """INSERT INTO ops_group_snapshots(group_id, day, member_count, recorded_at)
+               VALUES (?,?,?,?)
+               ON CONFLICT(group_id, day) DO UPDATE SET
+                 member_count=excluded.member_count, recorded_at=excluded.recorded_at""",
+            (gid, today, int(member_count), now_iso),
+        )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM ops_groups WHERE id=?", (gid,)).fetchone())
+
+
+def delete_ops_group(conn: sqlite3.Connection, group_id: str) -> bool:
+    ensure_ops_hub_tables(conn)
+    gid = (group_id or "").strip()
+    if not gid:
+        return False
+    conn.execute("DELETE FROM ops_group_snapshots WHERE group_id=?", (gid,))
+    conn.execute("DELETE FROM ops_group_broadcasts WHERE group_id=?", (gid,))
+    cur = conn.execute("DELETE FROM ops_groups WHERE id=?", (gid,))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def record_ops_broadcast(
+    conn: sqlite3.Connection,
+    *,
+    kind: str,
+    group_ids: list[str] | None = None,
+    title: str = "",
+    content: str = "",
+) -> dict[str, Any]:
+    """记录一次群内推送（daily = 今日 AI 日报；survey = 需求问卷投放）。"""
+    ensure_ops_hub_tables(conn)
+    k = "survey" if (kind or "").strip().lower() == "survey" else "daily"
+    today = _today_str()
+    now_iso = db.now_iso()
+    if group_ids:
+        targets = [g.strip() for g in group_ids if g and g.strip()]
+    else:
+        rows = conn.execute("SELECT id FROM ops_groups WHERE daily_enabled=1 OR tier='free_local'").fetchall()
+        targets = [str(r["id"]) for r in rows]
+    if not targets:
+        # 即使尚未建群，也记录一条全局打卡，方便 owner 追踪节奏
+        targets = ["__all__"]
+
+    for gid in targets:
+        conn.execute(
+            "INSERT INTO ops_group_broadcasts(group_id, kind, day, title, content, sent_at) VALUES (?,?,?,?,?,?)",
+            (gid, k, today, (title or "")[:120], (content or "")[:2000], now_iso),
+        )
+        if gid != "__all__":
+            col = "last_survey_sent_at" if k == "survey" else "last_daily_sent_at"
+            conn.execute(f"UPDATE ops_groups SET {col}=?, updated_at=? WHERE id=?", (now_iso, now_iso, gid))
+    db.log_event(conn, "运营", "粉丝群", "记录群发日报" if k == "daily" else "记录群发问卷", f"{len(targets)} 个群 · {today}")
+    conn.commit()
+    return {"ok": True, "kind": k, "count": len(targets), "day": today}
+
+
+def _infer_intake_tier(budget: str, service_mode: str, message: str = "") -> str:
+    b = (budget or "").strip()
+    m = (message or "").lower()
+    if "陪跑" in b or "陪跑" in m:
+        return "coaching"
+    if service_mode == "consultation" or "一对一" in b or "约时间" in b or "1v1" in m:
+        return "consult_1v1"
+    if "199" in b or "微信群" in b or "实战群" in b or "199" in m:
+        return "paid_199"
+    return "free"
+
+
+def upsert_ops_intake_lead(
+    conn: sqlite3.Connection,
+    *,
+    lead_id: str = "",
+    source: str = "manual",
+    name: str,
+    wechat: str = "",
+    topics: list[str] | None = None,
+    message: str = "",
+    budget_label: str = "",
+    service_mode: str = "demand",
+    intent_tier: str = "",
+    platform: str = "",
+    submitted_at: str = "",
+) -> dict[str, Any]:
+    """写入或增量同步一条需求问卷线索（保留本地已推进的跟进阶段与成交金额）。"""
+    import hashlib as _hl
+    ensure_ops_hub_tables(conn)
+    clean_name = (name or "").strip()[:60] or "未命名"
+    clean_wx = (wechat or "").strip()[:80]
+    lid = (lead_id or "").strip() or f"lead_{_hl.sha1(f'{clean_name}:{clean_wx}:{submitted_at or time.time()}'.encode()).hexdigest()[:12]}"
+    topics_list = [str(t).strip() for t in (topics or []) if str(t).strip()][:8]
+    tier = (intent_tier or "").strip() or _infer_intake_tier(budget_label, service_mode, message)
+    now_iso = db.now_iso()
+    sub_at = (submitted_at or "").strip() or now_iso
+
+    ex = conn.execute("SELECT id FROM ops_intake_leads WHERE id=?", (lid,)).fetchone()
+    if ex:
+        conn.execute(
+            """UPDATE ops_intake_leads
+               SET name=?, wechat=CASE WHEN ?!='' THEN ? ELSE wechat END,
+                   topics_json=?, message=CASE WHEN ?!='' THEN ? ELSE message END,
+                   budget_label=CASE WHEN ?!='' THEN ? ELSE budget_label END,
+                   service_mode=?, intent_tier=?, updated_at=?
+               WHERE id=?""",
+            (
+                clean_name, clean_wx, clean_wx,
+                json.dumps(topics_list, ensure_ascii=False),
+                message, message, budget_label, budget_label,
+                service_mode or "demand", tier, now_iso, lid,
+            ),
+        )
+    else:
+        conn.execute(
+            """INSERT INTO ops_intake_leads(
+                 id, source, name, wechat, topics_json, message, budget_label,
+                 service_mode, intent_tier, stage, amount, platform, client_id,
+                 submitted_at, updated_at
+               ) VALUES (?,?,?,?,?,?,?,?,?, 'new', 0, ?, NULL, ?, ?)""",
+            (
+                lid, source or "manual", clean_name, clean_wx,
+                json.dumps(topics_list, ensure_ascii=False),
+                (message or "").strip()[:2000],
+                (budget_label or "").strip()[:80],
+                service_mode or "demand",
+                tier,
+                (platform or "").strip()[:24],
+                sub_at, now_iso,
+            ),
+        )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM ops_intake_leads WHERE id=?", (lid,)).fetchone())
+
+
+def update_ops_intake_stage(
+    conn: sqlite3.Connection,
+    lead_id: str,
+    *,
+    stage: str,
+    amount: int | None = None,
+) -> dict[str, Any]:
+    """推进问卷线索的微信跟进与变现阶段，并在成交时自动同步到 clients 表。"""
+    ensure_ops_hub_tables(conn)
+    st = (stage or "new").strip()
+    if st not in OPS_INTAKE_STAGE_MAP:
+        raise ValueError(f"无效阶段：{st}")
+    row = conn.execute("SELECT * FROM ops_intake_leads WHERE id=?", (lead_id,)).fetchone()
+    if not row:
+        raise ValueError("未找到该问卷线索")
+    meta = OPS_INTAKE_STAGE_MAP[st]
+    cur_amt = int(row["amount"] or 0)
+    if amount is not None and int(amount) >= 0:
+        new_amt = int(amount)
+    elif meta["paid"] and cur_amt == 0:
+        new_amt = int(meta["defaultAmount"])
+    else:
+        new_amt = cur_amt
+
+    client_id = row["client_id"]
+    now_iso = db.now_iso()
+    if meta["paid"]:
+        stage_cn = {"paid_199": "¥199 实战群", "consult_booked": "已成交 1v1", "coaching_closed": "已成交陪跑"}.get(st, "已成交")
+        if client_id:
+            conn.execute("UPDATE clients SET stage=?, amount=? WHERE id=?", (stage_cn, new_amt, client_id))
+        else:
+            src_txt = f"需求问卷 · 微信:{row['wechat']}" if row["wechat"] else "需求问卷"
+            cur = conn.execute(
+                "INSERT INTO clients(name, niche, stage, amount, source, next_step, note, created_at) VALUES (?,?,?,?,?,?,?,?)",
+                (
+                    row["name"] or "问卷客户",
+                    "需求问卷",
+                    stage_cn,
+                    new_amt,
+                    src_txt,
+                    meta["label"],
+                    (row["message"] or "")[:300],
+                    now_iso,
+                ),
+            )
+            client_id = cur.lastrowid
+
+    conn.execute(
+        "UPDATE ops_intake_leads SET stage=?, amount=?, client_id=?, updated_at=? WHERE id=?",
+        (st, new_amt, client_id, now_iso, lead_id),
+    )
+    conn.commit()
+    return dict(conn.execute("SELECT * FROM ops_intake_leads WHERE id=?", (lead_id,)).fetchone())
+
+
+def sync_consultation_intake(
+    conn: sqlite3.Connection,
+    cfg: dict[str, Any] | None = None,
+    *,
+    password: str = "",
+) -> dict[str, Any]:
+    """直连 park-ai-intel.com/api/consultation/admin 拉取真实线上问卷答卷并落库。"""
+    import httpx
+    ensure_ops_hub_tables(conn)
+    c = cfg or config.load_config()
+    origin = str(c.get("opsSurveyAdminOrigin") or "https://park-ai-intel.com").rstrip("/")
+    pwd = (password or "").strip() or str(c.get("opsSurveyAdminPassword") or "").strip()
+    if not pwd:
+        return {"ok": False, "synced": 0, "error": "请先填写问卷后台密码（仅保存在本机配置）"}
+    if password and password.strip():
+        c["opsSurveyAdminPassword"] = password.strip()
+        try:
+            config.save_config(c)
+        except Exception:
+            pass
+
+    try:
+        with httpx.Client(timeout=15.0, follow_redirects=True) as client:
+            r_login = client.post(
+                f"{origin}/api/consultation/session",
+                json={"password": pwd},
+                headers={"Origin": origin, "Referer": f"{origin}/consultation-admin"},
+            )
+            if r_login.status_code != 200:
+                msg = ""
+                try:
+                    msg = str(r_login.json().get("error") or "")
+                except Exception:
+                    pass
+                return {"ok": False, "synced": 0, "error": msg or f"问卷后台登录失败（HTTP {r_login.status_code}）"}
+            r_list = client.get(f"{origin}/api/consultation/admin?page=0", headers={"Origin": origin})
+            if r_list.status_code != 200:
+                return {"ok": False, "synced": 0, "error": f"读取问卷列表失败（HTTP {r_list.status_code}）"}
+            data = r_list.json()
+            entries = data.get("entries") or []
+    except Exception as exc:
+        return {"ok": False, "synced": 0, "error": f"连接问卷后台失败：{exc}"}
+
+    synced = 0
+    for e in entries:
+        if not isinstance(e, dict) or not e.get("id"):
+            continue
+        upsert_ops_intake_lead(
+            conn,
+            lead_id=str(e["id"]),
+            source="consultation_web",
+            name=str(e.get("name") or "匿名"),
+            wechat=str(e.get("wechat") or ""),
+            topics=e.get("topics") if isinstance(e.get("topics"), list) else [],
+            message=str(e.get("message") or ""),
+            budget_label=str(e.get("budget") or ""),
+            service_mode=str(e.get("service_mode") or "demand"),
+            submitted_at=str(e.get("createdAt") or ""),
+        )
+        synced += 1
+    conn.execute("INSERT OR REPLACE INTO kv(k, v) VALUES ('ops_intake_last_sync', ?)", (datetime.now().strftime("%Y-%m-%d %H:%M:%S"),))
+    db.log_event(conn, "运营", "需求问卷", "同步线上答卷", f"共同步 {synced} 份真实答卷")
+    conn.commit()
+    return {"ok": True, "synced": synced, "total": int(data.get("total") or synced), "error": ""}
+
+
+async def sync_ops_groups_cdp(conn: sqlite3.Connection, cfg: dict[str, Any] | None = None) -> dict[str, Any]:
+    """只读扫描专用 Chrome 里已登录的抖音创作者后台「群消息」和小红书群聊，自动发现你的本地粉丝群。"""
+    import asyncio as _aio
+    import urllib.request as _ureq
+    import websockets as _ws
+    from . import cdp as _cdp
+
+    ensure_ops_hub_tables(conn)
+    c = cfg or config.load_config()
+    st = _cdp.chrome_status(c)
+    if not st.get("online"):
+        return {"ok": False, "discovered": 0, "error": "专用 Chrome 未启动，请先在「系统」打开并登录平台"}
+    port = int(st.get("port") or 9333)
+    owner_hints = ("park", "工作台", "ai世界", "ai 日报", "粉丝群", "一人公司")
+
+    discovered: list[dict[str, Any]] = []
+    errors: list[str] = []
+
+    req = _ureq.Request(f"http://127.0.0.1:{port}/json/new?about:blank", method="PUT")
+    tab = json.loads(_ureq.urlopen(req, timeout=5).read().decode())
+    tid, ws_url = tab["id"], tab["webSocketDebuggerUrl"]
+    mid, futs = 0, {}
+    try:
+        async with _ws.connect(ws_url, max_size=32 * 1024 * 1024) as ws:
+            async def send(m: str, p: dict[str, Any] | None = None) -> dict[str, Any]:
+                nonlocal mid
+                mid += 1
+                i = mid
+                fut: _aio.Future[Any] = _aio.get_running_loop().create_future()
+                futs[i] = fut
+                await ws.send(json.dumps({"id": i, "method": m, "params": p or {}}))
+                return await _aio.wait_for(fut, timeout=18.0)
+
+            async def reader() -> None:
+                async for raw in ws:
+                    msg = json.loads(raw)
+                    if "id" in msg:
+                        f = futs.pop(msg["id"], None)
+                        if f and not f.done():
+                            f.set_result(msg.get("result", {}))
+
+            rt = _aio.create_task(reader())
+            await send("Page.enable")
+            await send("Runtime.enable")
+            try:
+                await send("Page.bringToFront")
+            except Exception:
+                pass
+
+            async def ev(expr: str) -> Any:
+                r = await send("Runtime.evaluate", {"expression": expr, "returnByValue": True, "awaitPromise": True})
+                return (r.get("result") or {}).get("value")
+
+            # 1) 抖音创作者后台群消息
+            try:
+                await send("Page.navigate", {"url": "https://creator.douyin.com/creator-micro/data/following/chat"})
+                for _ in range(18):
+                    await _aio.sleep(0.8)
+                    txt = str(await ev("document.body?.innerText || ''") or "")
+                    if "群消息" in txt and "加载中，请稍候" not in txt:
+                        break
+                dy_groups = await ev("""(async () => {
+                  const tab = Array.from(document.querySelectorAll('div, span, button')).find(e => (e.innerText || '').trim() === '群消息');
+                  if (tab) { tab.click(); await new Promise(r => setTimeout(r, 1400)); }
+                  const out = [];
+                  const seen = new Set();
+                  for (const el of document.querySelectorAll('div, li')) {
+                    const txt = (el.innerText || '').trim();
+                    if (!txt || txt.length > 90 || !txt.includes('\\n')) continue;
+                    const lines = txt.split('\\n').map(s => s.trim()).filter(Boolean);
+                    const name = lines[0] || '';
+                    if (name.length >= 2 && name.length <= 36 && !/^(全部|朋友私信|陌生人私信|群消息|全选|私信管理|\\d+|\\d{2}-\\d{2})$/.test(name)) {
+                      if (!seen.has(name) && lines.some(l => /^\\d{2}-\\d{2}$|^\\d{1,2}:\\d{2}$|昨天|刚刚|新类型消息/.test(l))) {
+                        seen.add(name);
+                        const m = txt.match(/[（(](\\d{1,5})[)）]/);
+                        out.push({ name, memberCount: m ? parseInt(m[1], 10) : null });
+                      }
+                    }
+                  }
+                  return out.slice(0, 20);
+                })()""")
+                for g in (dy_groups or []):
+                    nm = str(g.get("name") or "").strip()
+                    low = nm.lower()
+                    if nm and any(h in low for h in owner_hints):
+                        discovered.append({"platform": "douyin", "name": nm, "memberCount": g.get("memberCount")})
+            except Exception as exc:
+                errors.append(f"抖音群: {exc}")
+
+            # 2) 小红书网页版消息页群聊
+            try:
+                await send("Page.navigate", {"url": "https://www.xiaohongshu.com/chat?channel_id=&channel_type=web_engagement_notification_page"})
+                await _aio.sleep(4.0)
+                xhs_groups = await ev("""(() => {
+                  const out = [];
+                  for (const el of document.querySelectorAll('.xhs-im-conv-item')) {
+                    const name = (el.querySelector('.xhs-im-conv-item__name')?.innerText || '').trim();
+                    const summ = (el.querySelector('.xhs-im-conv-item__summary-text')?.innerText || '').trim();
+                    if (name && (name.includes('群') || /^[^:：]{1,16}[:：]\\s/.test(summ))) {
+                      const m = name.match(/[（(](\\d{1,5})[)）]/);
+                      out.push({ name, memberCount: m ? parseInt(m[1], 10) : null });
+                    }
+                  }
+                  return out.slice(0, 15);
+                })()""")
+                for g in (xhs_groups or []):
+                    nm = str(g.get("name") or "").strip()
+                    low = nm.lower()
+                    if nm and any(h in low for h in owner_hints):
+                        discovered.append({"platform": "xhs", "name": nm, "memberCount": g.get("memberCount")})
+            except Exception as exc:
+                errors.append(f"小红书群: {exc}")
+
+            rt.cancel()
+    finally:
+        try:
+            _ureq.urlopen(f"http://127.0.0.1:{port}/json/close/{tid}", timeout=3)
+        except Exception:
+            pass
+
+    for g in discovered:
+        mc = g["memberCount"] if isinstance(g.get("memberCount"), int) and g["memberCount"] >= 0 else None
+        upsert_ops_group(conn, platform=g["platform"], name=g["name"], tier="free_local", member_count=mc)
+
+    return {
+        "ok": True,
+        "discovered": len(discovered),
+        "groups": discovered,
+        "error": "；".join(errors),
+    }
+
+
+def _build_group_daily_pack(cfg: dict[str, Any]) -> dict[str, Any]:
+    """读取最新一期真实 AI 日报（优先本地 Obsidian / 自动回退内置 RSS），生成直接可发本地群的精简版文案。"""
+    from . import vault
+    daily_url = str(cfg.get("opsDailyPublicUrl") or "https://park-ai-intel.com/newsletter/").strip()
+    survey_url = str(cfg.get("opsSurveyUrl") or "https://park-ai-intel.com/consultation").strip()
+    try:
+        issues = vault.list_newsletter_issues(cfg, limit=3)
+    except Exception:
+        issues = []
+
+    if not issues:
+        day = _today_str()
+        draft = f"【每日 AI 日报 · {day}】\n今天的 AI 情报已更新，完整阅读：{daily_url}\n\n有具体自媒体/业务变现卡点，随时填群公告里的 1 分钟需求表：{survey_url}"
+        return {"day": day, "title": f"AI 日报 · {day}", "bullets": [], "url": daily_url, "draft": draft, "source": "fallback"}
+
+    top = issues[0]
+    day = str(top.get("day") or _today_str())
+    title = str(top.get("title") or f"每日 AI 情报 · {day}")
+    issue_url = str(top.get("url") or daily_url).strip() or daily_url
+    bullets: list[str] = []
+    if top.get("markdown"):
+        try:
+            _t, secs, _meta = vault._parse_newsletter_markdown(str(top["markdown"]))
+            # 每个分区挑 1 条有信息量的真实快讯标题（过滤掉极短/促销标题）
+            for sec in (secs or []):
+                for grp in (sec.get("groups") or []):
+                    gname = str(grp.get("name") or "").strip()
+                    picked = False
+                    for it in (grp.get("items") or []):
+                        raw_t = re.sub(r"\s+", " ", str(getattr(it, "title", "") or "")).strip()
+                        if len(raw_t) < 12 or re.search(r"last chance|discount|off today", raw_t, re.I):
+                            continue
+                        prefix = f"[{gname}] " if gname else ""
+                        bullets.append(f"{prefix}{raw_t[:68]}")
+                        picked = True
+                        break
+                    if picked and len(bullets) >= 4:
+                        break
+                if len(bullets) >= 4:
+                    break
+        except Exception:
+            pass
+    if not bullets and top.get("markdown"):
+        for line in str(top["markdown"]).splitlines():
+            m = re.match(r"^\s*[-*]\s+\*\*(.+?)\*\*\s*\|\s*\[(.+?)\]", line)
+            if m:
+                t = re.sub(r"\s+", " ", m.group(2)).strip()
+                if len(t) >= 10:
+                    bullets.append(t[:72])
+                    if len(bullets) >= 4:
+                        break
+
+    lines = [f"【Park 每日 AI 日报 · {day}】"]
+    for idx, b in enumerate(bullets, 1):
+        lines.append(f"{idx}. {b}")
+    lines.append("")
+    lines.append(f"完整深读：{issue_url}")
+    lines.append("有具体项目/自媒体变现卡点想聊，群公告里随时填 1 分钟需求表。")
+    return {
+        "day": day,
+        "title": title,
+        "bullets": bullets,
+        "url": issue_url,
+        "draft": "\n".join(lines),
+        "source": str(top.get("source") or "rss"),
+    }
+
+
+def _build_group_survey_pack(cfg: dict[str, Any]) -> list[dict[str, str]]:
+    survey_url = str(cfg.get("opsSurveyUrl") or "https://park-ai-intel.com/consultation").strip()
+    return [
+        {
+            "id": "regular",
+            "label": "日常需求征集（温和提醒）",
+            "text": (
+                "群里新来的同学大家好～\n"
+                "平时除了每天的 AI 日报和 Park Studio 开源工具，如果你手头有具体业务/自媒体变现卡点，"
+                "或者想进 ¥199 微信实战群跟跑，直接花 1 分钟填一下这个需求表：\n"
+                f"{survey_url}\n"
+                "写清楚你现在做什么、卡在哪里、留好微信号，合适的话我会主动加你聊。"
+            ),
+        },
+        {
+            "id": "slots",
+            "label": "本周 1v1 诊断名额（促转化）",
+            "text": (
+                "本周开放 2 个 1v1 诊断名额，重点帮你理清两件事：① 能收钱的后端产品结构 ② 可执行的前端内容获客路径。\n"
+                "有现成技能/业务、想少走弯路的同学，先填下这份 1 分钟需求表写清现状并留微信号：\n"
+                f"{survey_url}\n"
+                "我看完背景后优先通过微信联系约时间。"
+            ),
+        },
+    ]
+
+
+def build_ops_funnel(
+    conn: sqlite3.Connection,
+    cfg: dict[str, Any] | None = None,
+    *,
+    window: str = "7d",
+) -> dict[str, Any]:
+    """构建 Owner 全链路运营驾驶舱数据（互动 → 回复 → 粉丝群新增 → 日报/问卷推送 → 问卷回流 → 变现）。"""
+    ensure_ops_hub_tables(conn)
+    c = cfg or config.load_config()
+    w = (window or "7d").strip().lower()
+    if w not in ("today", "yesterday", "7d", "all"):
+        w = "7d"
+    start_ts, end_ts, start_day, end_day = _window_bounds(w)
+    today = _today_str()
+    yesterday = _day_offset(1)
+
+    # 1. 收到互动 & 已回复（严格按真实 SQLite 数据统计）
+    cm_rows = conn.execute(
+        "SELECT platform, status, comment_ts, collected_at, replied_text, replied_at, intent, intent_score, lead_tier FROM comment_leads WHERE platform IN ('xhs','douyin','channels','x')"
+    ).fetchall()
+    dm_rows = conn.execute(
+        "SELECT platform, status, msg_ts, collected_at, replied_text, replied_at, needs_reply FROM dm_messages WHERE platform IN ('xhs','douyin','channels','x')"
+    ).fetchall()
+
+    recv_comments = 0
+    recv_dms = 0
+    needs_reply_win = 0
+    handled_manual = 0
+
+    for r in cm_rows:
+        ts = int(r["comment_ts"] or 0) or _parse_iso_to_ts(str(r["collected_at"] or ""))
+        if start_ts <= ts < end_ts:
+            recv_comments += 1
+            if comment_needs_reply(
+                status=str(r["status"] or "pending"),
+                intent=str(r["intent"] or "general"),
+                intent_score=int(r["intent_score"] or 0),
+                lead_tier=str(r["lead_tier"] or "C"),
+                replied_text=str(r["replied_text"] or ""),
+            ):
+                needs_reply_win += 1
+        rep_ts = _parse_iso_to_ts(str(r["replied_at"] or ""))
+        if rep_ts and start_ts <= rep_ts < end_ts:
+            handled_manual += 1
+        elif (r["replied_text"] or r["status"] in ("replied", "converted")) and w == "all" and not rep_ts:
+            handled_manual += 1
+
+    for r in dm_rows:
+        ts = int(r["msg_ts"] or 0) or _parse_iso_to_ts(str(r["collected_at"] or ""))
+        if start_ts <= ts < end_ts:
+            recv_dms += 1
+            is_done = bool(r["replied_text"] or r["status"] in ("replied", "converted", "ignored"))
+            if int(r["needs_reply"] or 0) and not is_done:
+                needs_reply_win += 1
+        rep_ts = _parse_iso_to_ts(str(r["replied_at"] or ""))
+        if rep_ts and start_ts <= rep_ts < end_ts:
+            handled_manual += 1
+        elif (r["replied_text"] or r["status"] in ("replied", "converted")) and w == "all" and not rep_ts:
+            handled_manual += 1
+
+    recv_total = recv_comments + recv_dms
+    reply_rate = round(handled_manual * 100.0 / recv_total, 1) if recv_total > 0 else 0.0
+
+    # 2. 粉丝群与每日进群增量（真实快照对比）
+    group_rows = [
+        dict(r)
+        for r in conn.execute("SELECT * FROM ops_groups ORDER BY tier ASC, member_count DESC, updated_at DESC").fetchall()
+    ]
+    snap_rows = conn.execute("SELECT group_id, day, member_count FROM ops_group_snapshots ORDER BY day ASC").fetchall()
+    snaps_by_gid: dict[str, list[tuple[str, int]]] = {}
+    for sr in snap_rows:
+        snaps_by_gid.setdefault(str(sr["group_id"]), []).append((str(sr["day"]), int(sr["member_count"] or 0)))
+
+    def _delta_for_group(gid: str, cur_count: int) -> tuple[int, int]:
+        """返回 (today_delta, window_delta)。无历史基线时返回 0，绝不编造虚假增量。"""
+        hist = snaps_by_gid.get(gid) or []
+        if len(hist) < 2:
+            return 0, 0
+        # 最新基线（<= today）与对比基线
+        before_today = [c for d, c in hist if d < today]
+        today_val = next((c for d, c in reversed(hist) if d == today), cur_count)
+        today_delta = max(0, today_val - before_today[-1]) if before_today else 0
+
+        if w == "today":
+            win_delta = today_delta
+        elif w == "yesterday":
+            y_val = next((c for d, c in reversed(hist) if d == yesterday), None)
+            before_y = [c for d, c in hist if d < yesterday]
+            win_delta = max(0, y_val - before_y[-1]) if (y_val is not None and before_y) else 0
+        elif w == "all":
+            win_delta = max(0, cur_count - hist[0][1])
+        else:  # 7d
+            before_w = [c for d, c in hist if d < start_day]
+            base = before_w[-1] if before_w else hist[0][1]
+            win_delta = max(0, cur_count - base)
+        return today_delta, win_delta
+
+    groups_out: list[dict[str, Any]] = []
+    local_members = 0
+    paid_members = 0
+    local_groups_cnt = 0
+    paid_groups_cnt = 0
+    joined_delta_total = 0
+    daily_target_cnt = 0
+    daily_sent_today_cnt = 0
+    last_survey_any = ""
+
+    for g in group_rows:
+        gid = str(g["id"])
+        pid = str(g["platform"])
+        mc = int(g["member_count"] or 0)
+        td, wd = _delta_for_group(gid, mc)
+        is_paid = g["tier"] == "paid_199"
+        if is_paid:
+            paid_groups_cnt += 1
+            paid_members += mc
+        else:
+            local_groups_cnt += 1
+            local_members += mc
+            joined_delta_total += wd
+        sent_today = str(g.get("last_daily_sent_at") or "").startswith(today)
+        if int(g.get("daily_enabled") or 0):
+            daily_target_cnt += 1
+            if sent_today:
+                daily_sent_today_cnt += 1
+        ls = str(g.get("last_survey_sent_at") or "")
+        if ls > last_survey_any:
+            last_survey_any = ls
+        days_since_survey: int | None = None
+        if ls:
+            ls_ts = _parse_iso_to_ts(ls)
+            if ls_ts:
+                days_since_survey = max(0, int((time.time() - ls_ts) // 86400))
+        pmeta = OPS_GROUP_PLATFORMS.get(pid, OPS_GROUP_PLATFORMS["douyin"])
+        groups_out.append({
+            "id": gid,
+            "platform": pid,
+            "platformName": pmeta["name"],
+            "openUrl": pmeta["openUrl"],
+            "name": str(g["name"]),
+            "tier": str(g["tier"]),
+            "memberCount": mc,
+            "todayDelta": td,
+            "windowDelta": wd,
+            "entryHint": str(g.get("entry_hint") or ""),
+            "dailyEnabled": bool(int(g.get("daily_enabled") or 0)),
+            "surveyIntervalDays": int(g.get("survey_interval_days") or 3),
+            "dailySentToday": sent_today,
+            "lastDailySentAt": str(g.get("last_daily_sent_at") or ""),
+            "lastSurveySentAt": ls,
+            "daysSinceSurvey": days_since_survey,
+        })
+
+    # 也检查全局广播打卡记录（哪怕还没建群也能看到今日已发/上次问卷时间）
+    b_rows = [
+        dict(r)
+        for r in conn.execute("SELECT * FROM ops_group_broadcasts ORDER BY id DESC LIMIT 20").fetchall()
+    ]
+    global_daily_today = any(b["kind"] == "daily" and b["day"] == today for b in b_rows)
+    if not last_survey_any:
+        for b in b_rows:
+            if b["kind"] == "survey":
+                last_survey_any = str(b["sent_at"] or "")
+                break
+
+    survey_interval = max(1, int(c.get("opsSurveyIntervalDays") or 3))
+    survey_days_since: int | None = None
+    if last_survey_any:
+        ls_ts = _parse_iso_to_ts(last_survey_any)
+        if ls_ts:
+            survey_days_since = max(0, int((time.time() - ls_ts) // 86400))
+    survey_due = (survey_days_since is None) or (survey_days_since >= survey_interval)
+    daily_pack = _build_group_daily_pack(c)
+    survey_pack = _build_group_survey_pack(c)
+
+    # 3. 需求问卷回流 & 变现阶梯
+    lead_rows = [
+        dict(r)
+        for r in conn.execute("SELECT * FROM ops_intake_leads ORDER BY submitted_at DESC, updated_at DESC LIMIT 200").fetchall()
+    ]
+    leads_out: list[dict[str, Any]] = []
+    intake_window_cnt = 0
+    new_cnt = 0
+    wechat_added_cnt = 0
+    paid_199_cnt = 0
+    consult_cnt = 0
+    coaching_cnt = 0
+    revenue_total = 0
+
+    for lr in lead_rows:
+        sub_ts = _parse_iso_to_ts(str(lr.get("submitted_at") or ""))
+        if start_ts <= sub_ts < end_ts:
+            intake_window_cnt += 1
+        st = str(lr.get("stage") or "new")
+        amt = int(lr.get("amount") or 0)
+        if st == "new":
+            new_cnt += 1
+        elif st == "wechat_added":
+            wechat_added_cnt += 1
+        elif st == "paid_199":
+            paid_199_cnt += 1
+            revenue_total += amt
+        elif st == "consult_booked":
+            consult_cnt += 1
+            revenue_total += amt
+        elif st == "coaching_closed":
+            coaching_cnt += 1
+            revenue_total += amt
+        try:
+            topics = json.loads(lr.get("topics_json") or "[]")
+            if not isinstance(topics, list):
+                topics = []
+        except Exception:
+            topics = []
+        leads_out.append({
+            "id": str(lr["id"]),
+            "source": str(lr.get("source") or "manual"),
+            "name": str(lr.get("name") or ""),
+            "wechat": str(lr.get("wechat") or ""),
+            "topics": topics,
+            "message": str(lr.get("message") or ""),
+            "budgetLabel": str(lr.get("budget_label") or ""),
+            "serviceMode": str(lr.get("service_mode") or "demand"),
+            "intentTier": str(lr.get("intent_tier") or "free"),
+            "stage": st,
+            "stageLabel": (OPS_INTAKE_STAGE_MAP.get(st) or OPS_INTAKE_STAGES[0])["label"],
+            "amount": amt,
+            "platform": str(lr.get("platform") or ""),
+            "submittedAt": str(lr.get("submitted_at") or ""),
+            "updatedAt": str(lr.get("updated_at") or ""),
+        })
+
+    paid_total = paid_199_cnt + consult_cnt + coaching_cnt
+    join_rate = round(joined_delta_total * 100.0 / handled_manual, 1) if (handled_manual > 0 and joined_delta_total > 0) else 0.0
+    last_intake_sync_row = conn.execute("SELECT v FROM kv WHERE k='ops_intake_last_sync'").fetchone()
+
+    return {
+        "window": w,
+        "windowRange": {"startDay": start_day, "endDay": end_day},
+        "stages": {
+            "received": {
+                "total": recv_total,
+                "comments": recv_comments,
+                "dms": recv_dms,
+                "needsReply": needs_reply_win,
+            },
+            "handled": {
+                "total": handled_manual,
+                "manual": handled_manual,
+                "replyRate": reply_rate,
+            },
+            "groups": {
+                "totalGroups": len(groups_out),
+                "localGroups": local_groups_cnt,
+                "paidGroups": paid_groups_cnt,
+                "totalMembers": local_members + paid_members,
+                "localMembers": local_members,
+                "paidMembers": paid_members,
+                "joinedDelta": joined_delta_total,
+                "joinRate": join_rate,
+            },
+            "cadence": {
+                "dailyDate": daily_pack["day"],
+                "dailyTitle": daily_pack["title"],
+                "dailyBullets": daily_pack["bullets"],
+                "dailyUrl": daily_pack["url"],
+                "dailyDraft": daily_pack["draft"],
+                "dailySentToday": daily_sent_today_cnt if daily_target_cnt > 0 else (1 if global_daily_today else 0),
+                "dailyTargetGroups": daily_target_cnt,
+                "dailyDone": (daily_sent_today_cnt >= daily_target_cnt and daily_target_cnt > 0) or (daily_target_cnt == 0 and global_daily_today),
+                "surveyUrl": str(c.get("opsSurveyUrl") or "https://park-ai-intel.com/consultation"),
+                "surveyIntervalDays": survey_interval,
+                "surveyDaysSince": survey_days_since,
+                "surveyDue": survey_due,
+                "lastSurveyAt": last_survey_any,
+                "surveyDrafts": survey_pack,
+            },
+            "intake": {
+                "windowCount": intake_window_cnt,
+                "totalCount": len(leads_out),
+                "newCount": new_cnt,
+                "wechatAddedCount": wechat_added_cnt,
+                "paid199Count": paid_199_cnt,
+                "consultCount": consult_cnt,
+                "coachingCount": coaching_cnt,
+                "paidTotal": paid_total,
+                "revenueTotal": revenue_total,
+                "lastSyncAt": str(last_intake_sync_row["v"]) if last_intake_sync_row else "",
+            },
+        },
+        "groups": groups_out,
+        "leads": leads_out,
+        "stageOptions": list(OPS_INTAKE_STAGES),
+        "recentBroadcasts": b_rows[:12],
+        "config": {
+            "surveyUrl": str(c.get("opsSurveyUrl") or "https://park-ai-intel.com/consultation"),
+            "surveyIntervalDays": survey_interval,
+            "hasAdminPassword": bool(str(c.get("opsSurveyAdminPassword") or "").strip()),
+            "repoKeyword": str(c.get("opsRepoKeyword") or "zinan92/park-studio"),
+        },
     }

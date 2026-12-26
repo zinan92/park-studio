@@ -62,6 +62,8 @@
     '已切换浅色模式': 'Switched to light theme',
 
     // Platforms
+    '总览': 'Overview',
+    '群与问卷': 'Groups',
     '抖音': 'Douyin',
     '小红书': 'Xiaohongshu',
     'B站': 'Bilibili',
