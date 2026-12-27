@@ -80,7 +80,6 @@ shot "04-review-empty" "#review" 1280 840
 shot "05-kb" "#kb" 1280 840
 shot "06-settings" "#settings" 1280 840
 shot "07-dashboard-full" "#dashboard" 1280 1600
-shot "08-ops" "#ops" 1280 840
 
 echo "==> 全部截图已输出到 $OUT"
 ls -lh "$OUT"

@@ -34,7 +34,6 @@ if (-not (Test-Path (Join-Path $VenvDir "Scripts\python.exe"))) {
 
 $Py = Join-Path $VenvDir "Scripts\python.exe"
 & $Py -m pip install --upgrade pip -q
-& $Py -m pip install fastapi uvicorn pyyaml httpx websockets python-multipart qrcode pillow -q
 
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 & $Py -m pip install -e $RepoRoot -q

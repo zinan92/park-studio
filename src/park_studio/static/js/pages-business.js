@@ -92,7 +92,7 @@
     const chats = data.consultations.filter(q => q.clientId === c.id);
     return `<details class="biz-client" ${c.id === selected ? 'open' : ''}>
       <summary>
-        <span class="biz-who"><strong>${esc(c.name)}</strong><small>${esc(c.next || c.stage)}</small></span>
+        <span class="biz-who"><strong>${esc(c.name)}</strong><small>${esc(c.stage)}${c.next ? ' · ' + esc(c.next) : ''}</small></span>
         <span class="biz-source">${c.platform ? label(c) + ' · ' + esc(c.sourceTitle) : esc(c.source || '来源待确认')}</span>
         <span class="biz-total">${c.consultations} 次咨询　${money(c.receivedCents)}</span>
       </summary>
@@ -129,7 +129,8 @@
         </section>
         ${data.candidates.length ? `<section class="card">
           <div class="card-h"><h3>值得核对的评论</h3><a href="https://github.com/zinan92/park-studio-ops" target="_blank" rel="noopener" class="sub">Park Studio OPS ↗</a></div>
-          <p class="sub">抖音有 ${s.inquiryCandidates} 条可能涉及咨询或合作，另有 ${s.materialRequests} 条求资料。请核实需求和跟进情况，评论不计入咨询。</p>
+          <p class="sub">有 ${s.inquiryCandidates} 条可能涉及咨询或合作，另有 ${s.materialRequests} 条求资料。请核实需求和跟进情况，评论不计入咨询。
+            ${s.signalsAsOf ? `OPS 更新于 ${esc(PS.fmtRelTime(s.signalsAsOf))}。` : '这是拆分前留下的旧评论，连接 Park Studio OPS 后会更新。'}</p>
           ${data.candidates.slice(0,3).map((c,i) => `<div class="biz-candidate">
             <div><small>${c.commentTs ? esc(new Date(c.commentTs*1000).toLocaleDateString('zh-CN',{timeZone:'Asia/Singapore'})) : '日期待核对'}　@${esc(c.authorName)} · ${esc(c.workTitle)}</small>
               <p>${esc(c.text)}</p></div><button type="button" class="btn s" data-signal="${i}">记为线索</button>
@@ -155,8 +156,12 @@
           const cand = data.candidates[Number(signal.dataset.signal)];
           try {
             const created = await PS.api('POST', '/api/clients', {
-              name: cand.authorName || '抖音用户',
-              source: `抖音评论 · ${cand.workTitle || cand.workId || ''}`,
+              name: cand.authorName || '评论用户',
+              source: `${PS.PLATFORMS[cand.platform]?.name || cand.platform}评论 · ${cand.workTitle || cand.workId || ''}`,
+              platform: cand.platform,
+              work_id: cand.workId || '',
+              work_title: cand.workTitle || '',
+              comment_id: cand.commentId,
               next_step: '核实需求，确认是否需要跟进',
               note: `原文：${(cand.text || '').slice(0, 120)}`,
             });

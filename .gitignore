@@ -5,3 +5,6 @@ __pycache__/
 .DS_Store
 dist/
 build/
+.coverage
+# 由 scripts/sync-site-demo.sh 从 src/park_studio/static 生成
+site/demo/static/

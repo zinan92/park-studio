@@ -162,6 +162,27 @@ def load_config() -> dict[str, Any]:
     return _deep_merge(DEFAULT_CONFIG, raw if isinstance(raw, dict) else {})
 
 
+# 这些字段只写不读：接口不返回明文，只告诉前端是否已保存。
+SECRET_KEYS = ("apiKey", "geminiApiKey", "feishuWebhook", "cloudToken", "tikhubOptionalKey", "communityKey")
+
+
+def public_config(cfg: dict[str, Any]) -> dict[str, Any]:
+    """返回给前端的配置：密钥留空，另附 secretsSet 标明哪些已保存。"""
+    out = {k: ("" if k in SECRET_KEYS else v) for k, v in cfg.items()}
+    out["secretsSet"] = {k: bool(str(cfg.get(k) or "").strip()) for k in SECRET_KEYS}
+    return out
+
+
+def clean_client_patch(patch: dict[str, Any]) -> dict[str, Any]:
+    """前端提交的配置：密钥留空表示不改，传 null 表示清除。"""
+    out: dict[str, Any] = {}
+    for k, v in (patch or {}).items():
+        if k == "secretsSet" or (k in SECRET_KEYS and v == ""):
+            continue
+        out[k] = "" if (k in SECRET_KEYS and v is None) else v
+    return out
+
+
 def save_config(patch: dict[str, Any]) -> dict[str, Any]:
     path = config_path()
     current = DEFAULT_CONFIG

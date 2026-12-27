@@ -868,7 +868,7 @@
       const kind = u.searchParams.get('kind') || '';
       const q = (u.searchParams.get('q') || '').toLowerCase();
       const items = DB.materials.items.filter(m => (!kind || kind === 'all' || m.kind === kind) && (!q || m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q)));
-      return jsonRes({ ...DB.materials, items });
+      return jsonRes({ ...DB.materials, items, total: items.length });
     }
     if (path === '/api/kb/folders') {
       if (method === 'PUT' && Array.isArray(body.enabled)) {
@@ -984,64 +984,6 @@
           capabilities: { works: true, video_text: true, favorites: true, avatar: true, comments: false, publish: false, followers: false },
         }],
       });
-    }
-    if (path === '/api/ops/overview') {
-      return jsonRes({
-        ok: true,
-        douyinCliReady: true,
-        commentApiAvailable: false,
-        lastSyncAt: new Date().toISOString(),
-        funnel: {
-          totalViews: 168420,
-          worksCount: 3,
-          scannedComments: 142,
-          highIntent: 19,
-          intentSharePct: 13.4,
-          intentPer1kViews: 0.49,
-          highIntentReplied: 14,
-          highIntentPending: 5,
-          replyRatePct: 73.7,
-          totalClients: 8,
-          wonClients: 3,
-          convertedFromComments: 5,
-          wonAmount: 29800,
-        },
-        works: [
-          { workId: 'w1', title: IS_EN ? '1 Script -> 12 Platforms Local Loop' : '一期视频发 12 个平台太折磨？本地专用 Chrome 彻底闭环', views: 38420, likes: 1640, comments: 218, highIntent: 9, intentPer1kViews: 0.23, converted: 3, verdict: 'keep', publishDate: dayStr(-1) },
-          { workId: 'w2', title: IS_EN ? 'Read-Only Obsidian Vault for Authentic Voice' : '只读挂载 Obsidian，让 AI 写出口播不带机器味', views: 42100, likes: 1890, comments: 224, highIntent: 6, intentPer1kViews: 0.14, converted: 2, verdict: 'keep', publishDate: dayStr(-3) },
-          { workId: 'w3', title: IS_EN ? '3-Minute Apple Silicon Rough Cut' : '苹果芯片 3 分钟离线粗剪：mlx-whisper 自动删口误', views: 34200, likes: 1420, comments: 162, highIntent: 4, intentPer1kViews: 0.12, converted: 0, verdict: 'revisit', publishDate: dayStr(-10) },
-        ],
-        clusters: [
-          { tag: IS_EN ? 'Open-Source / Deploy' : '求开源/部署教程', count: 8, sample: IS_EN ? 'Where is the GitHub link?' : 'GitHub 开源地址在哪里？支持 Windows 吗？' },
-          { tag: IS_EN ? '12-Platform Autofill' : '问多平台填表安全', count: 6, sample: IS_EN ? 'Does autofill trigger bans?' : '抖音小红书只填不点发会触发风控吗？' },
-          { tag: IS_EN ? 'Enterprise Custom' : '企业定制/培训咨询', count: 5, sample: IS_EN ? 'Can you build this for our team?' : '我们团队 5 个人能定制这套工作流吗？' },
-        ],
-        leads: [
-          { id: 1, workId: 'w1', workTitle: IS_EN ? '1 Script -> 12 Platforms' : '一期视频发 12 个平台太折磨？', commentId: 'c1', author: IS_EN ? 'Alex · Indie Dev' : '林森 · 独立开发者', content: IS_EN ? 'Can we deploy this for our 4-person studio? Looking for custom workflow!' : '这套太实用了，我们 4 人工作室想定制部署，怎么联系你？', intentLevel: 'high', intentTag: '求链接/定制', status: 'pending', suggestedReply: IS_EN ? 'Thanks! Open-source repo is pinned in bio — DM me "Studio" for custom setup details.' : '谢谢认可！开源源码在主页置顶，团队定制可以直接点我主页私信发「定制」，AI 分身会先发给你清单~', createdAt: new Date().toISOString() },
-          { id: 2, workId: 'w1', workTitle: IS_EN ? '1 Script -> 12 Platforms' : '一期视频发 12 个平台太折磨？', commentId: 'c2', author: IS_EN ? 'Mia · Creator' : '小满做内容', content: IS_EN ? 'How does the local Chrome profile avoid touching my personal tabs?' : '专用 Chrome 会不会影响我平时登的账号和书签呀？', intentLevel: 'high', intentTag: '问配置', status: 'replied', suggestedReply: IS_EN ? 'It runs in an isolated ~/.park-studio/chrome-profile on port :9333 — completely separate!' : '完全隔离的！单独跑在 ~/.park-studio/chrome-profile (:9333)，完全不碰日常浏览器。', createdAt: new Date().toISOString() },
-        ],
-      });
-    }
-    if (path === '/api/ops/avatar') {
-      return jsonRes({
-        ok: true,
-        ready: true,
-        nickname: IS_EN ? 'Park Studio Demo' : 'Park演示号',
-        hasVoice: false,
-        hasCustomCode: false,
-        profile: IS_EN
-          ? 'I am the AI assistant for Park Studio (MIT open-source local content OS). Ask me about 12-platform safe autofill, local rough cuts, or custom enterprise workflows.'
-          : '我是 Park Studio（MIT 开源本地内容中控）的官方托管 AI 分身，专注解答 12 平台安全填表、离线粗剪、开源部署与企业 AI 工作流定制问题。',
-        recommendedPersonaV2: '【角色定位】开源内容中控作者分身，专业、克制、不硬广……',
-        scenes: [
-          { id: 'ai_chat', label: 'AI 聊天', active: true, modeLabel: '官方托管 · 已开启', desc: '粉丝主动发起 1v1 AI 对话时自动承接答疑与引导。' },
-          { id: 'im_message', label: '私信', active: true, modeLabel: '官方托管 · 已开启', desc: '粉丝发送站内私信时由 AI 分身第一时间合规回复。' },
-          { id: 'video_comment', label: '作品评论区（@触发）', active: true, modeLabel: '官方托管 · 已开启', desc: '仅当粉丝在评论区主动 @ 账号时触发回复，绝不刷屏。' },
-        ],
-      });
-    }
-    if (path.startsWith('/api/ops/')) {
-      return jsonRes({ ok: true, demo: true, message: IS_EN ? 'Demo Mode: saved locally in browser.' : '在线演示模式：已在当前浏览器模拟执行 ✓' });
     }
     if (path === '/api/pipeline') {
       return jsonRes({ ok: true, active: DB.topics.filter(t => !t.trash), archived: [] });

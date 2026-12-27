@@ -14,7 +14,6 @@
 """
 from __future__ import annotations
 
-import os
 import re
 import shutil
 import subprocess
@@ -38,6 +37,11 @@ COVER_SPECS = [
 NUMERAL = "0123456789一二三四五六七八九十百千两几半"
 MEASURE = "个万千百亿块元岁年月天周小时分秒次条张位倍%"
 NO_LINE_START = "了的着过吗呢吧啊么得地"
+
+
+def _ff_path(path: Path) -> str:
+    """转义 ffmpeg 滤镜参数里的冒号。单独成函数，因为 Python 3.11 的 f-string 表达式不允许反斜杠。"""
+    return str(path).replace(":", "\\:")
 
 
 def _pick_font_file() -> str:
@@ -504,7 +508,7 @@ def generate_english_visual_card(
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
         vf_parts = [
-            f"drawbox=x=72:y=96:w=110:h=10:color=0x5E6AD2@0.95:t=fill",
+            "drawbox=x=72:y=96:w=110:h=10:color=0x5E6AD2@0.95:t=fill",
             f"drawbox=x=72:y={h - 140}:w={w - 144}:h=2:color=white@0.15:t=fill",
         ]
         if can_drawtext:
@@ -513,7 +517,7 @@ def generate_english_visual_card(
                 h_file = tmp_dir / f"en_head_{li}.txt"
                 h_file.write_text(ln, encoding="utf-8")
                 vf_parts.append(
-                    f"drawtext=fontfile='{esc_font}':textfile='{str(h_file).replace(':', '\\:')}':"
+                    f"drawtext=fontfile='{esc_font}':textfile='{_ff_path(h_file)}':"
                     f"fontcolor=white:fontsize=68:x=72:y={148 + li * 88}"
                 )
             cur_y = 470
@@ -522,14 +526,14 @@ def generate_english_visual_card(
                     b_file = tmp_dir / f"en_b{idx}_{bi}.txt"
                     b_file.write_text(bln, encoding="utf-8")
                     vf_parts.append(
-                        f"drawtext=fontfile='{esc_font}':textfile='{str(b_file).replace(':', '\\:')}':"
+                        f"drawtext=fontfile='{esc_font}':textfile='{_ff_path(b_file)}':"
                         f"fontcolor=0xD8DCE8:fontsize=38:x=72:y={cur_y + bi * 52}"
                     )
                 cur_y += 205
             s_file = tmp_dir / "en_sub.txt"
             s_file.write_text((subtitle or "Park Studio").strip()[:50], encoding="utf-8")
             vf_parts.append(
-                f"drawtext=fontfile='{esc_font}':textfile='{str(s_file).replace(':', '\\:')}':"
+                f"drawtext=fontfile='{esc_font}':textfile='{_ff_path(s_file)}':"
                 f"fontcolor=0x8A919E:fontsize=30:x=72:y={h - 108}"
             )
         argv = [

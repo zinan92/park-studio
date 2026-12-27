@@ -1,0 +1,30 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg fonts-noto-cjk
+      # 先只装正式依赖并启动一次：漏声明依赖时会在这里失败
+      - name: Clean install starts
+        run: |
+          pip install .
+          PARK_STUDIO_PROACTIVE=0 PARK_STUDIO_DATA="$RUNNER_TEMP/data" park-studio serve --port 18792 &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:18792/api/health
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests --select F,E9 --target-version py311
+      - run: for f in src/park_studio/static/js/*.js site/demo/demo-shim.js; do node --check "$f" || exit 1; done
+      - run: pytest -q

@@ -80,7 +80,6 @@
       review: '记录今日结果给 CEO ›',
     };
     const byAct = {
-      '#ops': '去自动获客处理真老板 ›',
       '#business': '进入经营与客户跟进 ›',
       '#wendy/resources': '比较外部资源方案 ›',
       '#ceo/resources': '比较外部资源方案 ›',
@@ -293,7 +292,7 @@
             <div style="font-size:14px;font-weight:760;color:var(--warn);margin-bottom:3px">本机实测断点（${e(cc.currentStage)}）：${e(cc.title)}</div>
             <div class="wd-small">${e(cc.detail)}</div>
           </div>
-          ${cc.currentStage === 'L3' ? '<a class="btn primary s" href="#ops">去自动获客破冰 →</a>' : ''}
+          ${cc.currentStage === 'L3' ? '<a class="btn primary s" href="#business">核对线索 →</a>' : ''}
         </div>` : '';
 
       const principles = loopDoc.principles || [];
@@ -403,6 +402,7 @@
   async function openTaskWorkspace(t, d) {
     if (t.resourceReview) { location.hash = '#ceo/resources'; return; }
     if (t.noteId) { location.hash = '#ceo/notes'; return; }
+    // '#ops' 只会出现在拆分前生成的旧安排里
     if (t.action === '#ops' || t.key === 'follow') { location.hash = '#business'; return; }
     if (PS.initialSync) await PS.initialSync;
     if (t.episodeId) PS.setActivePubEp(t.episodeId);

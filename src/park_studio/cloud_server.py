@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from fastapi import APIRouter, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -546,7 +546,7 @@ class CloudProjectReq(BaseModel):
     payload: dict[str, Any] = Field(default_factory=dict)
 
 
-def build_cloud_router(store: CloudStore) -> APIRouter:
+def build_cloud_router(store: CloudStore, *, local_owner: bool = False) -> APIRouter:
     router = APIRouter(prefix="/cloud/api", tags=["cloud-saas"])
 
     def _require_user(authorization: str | None) -> dict[str, Any]:
@@ -555,9 +555,19 @@ def build_cloud_router(store: CloudStore) -> APIRouter:
             raise HTTPException(401, "请先登录云端账号（或点击「免费一键体验」）")
         return u
 
+    def _require_admin(token: str | None) -> None:
+        """套餐与分成涉及钱，只有运营方能改。本机版的数据库属于使用者自己，不需要令牌。"""
+        if local_owner:
+            return
+        expected = os.environ.get("PARK_CLOUD_ADMIN_TOKEN", "").strip()
+        if not expected:
+            raise HTTPException(403, "暂未开放自助开通，请联系客服")
+        if not hmac.compare_digest((token or "").strip().encode(), expected.encode()):
+            raise HTTPException(403, "需要管理员令牌")
+
     @router.get("/health")
     def cloud_health() -> dict[str, Any]:
-        return {"ok": True, "service": "park-studio-cloud-saas", "db": str(store.path), "creditCosts": CREDIT_COSTS}
+        return {"ok": True, "service": "park-studio-cloud-saas", "creditCosts": CREDIT_COSTS}
 
     @router.get("/branding")
     def cloud_branding(partner: str = "") -> dict[str, Any]:
@@ -610,8 +620,13 @@ def build_cloud_router(store: CloudStore) -> APIRouter:
         }
 
     @router.post("/billing/upgrade")
-    def cloud_upgrade(req: UpgradeReq, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    def cloud_upgrade(
+        req: UpgradeReq,
+        authorization: str | None = Header(default=None),
+        x_admin_token: str | None = Header(default=None),
+    ) -> dict[str, Any]:
         u = _require_user(authorization)
+        _require_admin(x_admin_token)
         try:
             updated = store.upgrade_plan(int(u["id"]), req.plan, add_credits=req.addCredits)
             return {"ok": True, "user": updated}
@@ -619,7 +634,8 @@ def build_cloud_router(store: CloudStore) -> APIRouter:
             raise HTTPException(400, str(exc)) from exc
 
     @router.post("/partners")
-    def cloud_upsert_partner(req: PartnerUpsertReq) -> dict[str, Any]:
+    def cloud_upsert_partner(req: PartnerUpsertReq, x_admin_token: str | None = Header(default=None)) -> dict[str, Any]:
+        _require_admin(x_admin_token)
         try:
             p = store.upsert_partner(
                 code=req.code,
@@ -634,7 +650,8 @@ def build_cloud_router(store: CloudStore) -> APIRouter:
             raise HTTPException(400, str(exc)) from exc
 
     @router.get("/partners/{code}/stats")
-    def cloud_partner_stats(code: str) -> dict[str, Any]:
+    def cloud_partner_stats(code: str, x_admin_token: str | None = Header(default=None)) -> dict[str, Any]:
+        _require_admin(x_admin_token)
         try:
             return {"ok": True, **store.partner_stats(code)}
         except KeyError as exc:
@@ -690,7 +707,7 @@ def build_cloud_router(store: CloudStore) -> APIRouter:
                 ],
                 "angles": [
                     f"【亲身踩坑版】围绕「{snippet[:24]}」讲你最真实的一次翻车与修正",
-                    f"【算账对比版】用具体时间/成本数字对比传统做法 vs AI 新工作流",
+                    "【算账对比版】用具体时间/成本数字对比传统做法 vs AI 新工作流",
                     f"【反常识观点版】直接反驳行业里关于「{snippet[:20]}」最常见的一个误区",
                 ],
             }

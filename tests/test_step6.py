@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from park_studio import app as app_mod, cdp, config, db, metrics, platforms, server
+from park_studio import app as app_mod, config, db, metrics, platforms, server
 
 
 def test_v051_zero_fake_data_and_no_hardcoded_dev_paths(tmp_path: Path, monkeypatch) -> None:
@@ -27,11 +27,11 @@ def test_v051_zero_fake_data_and_no_hardcoded_dev_paths(tmp_path: Path, monkeypa
 
     # 2. 静态前端与 Swift 壳零假数据、零个人开发路径硬编码
     repo = Path(__file__).resolve().parents[1]
-    ops_js = (repo / "src/park_studio/static/js/pages-ops.js").read_text(encoding="utf-8")
+    publish_js = (repo / "src/park_studio/static/js/pages-publish.js").read_text(encoding="utf-8")
     data_js = (repo / "src/park_studio/static/js/data.js").read_text(encoding="utf-8")
     swift_src = (repo / "desktop/macos/ParkStudioApp.swift").read_text(encoding="utf-8")
 
-    assert "538,780" not in ops_js
+    assert "538,780" not in publish_js
     assert "老麦聊AI" not in data_js
     assert "周洋帆" not in data_js
     assert "work/park-studio/src" not in swift_src

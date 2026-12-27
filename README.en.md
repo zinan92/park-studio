@@ -10,7 +10,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-local-009688.svg)](https://fastapi.tiangolo.com)
 [![MCP Server](https://img.shields.io/badge/MCP-20%20Tools%20%2B%20SSE-6e40c9.svg)](#agent-first--mcp-live-canvas)
 [![macOS App](https://img.shields.io/badge/macOS-WKWebView%20DMG-111111.svg)](https://github.com/zinan92/park-studio/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-103%20passed-22a06b.svg)](#testing)
+[![Tests](https://img.shields.io/badge/tests-pytest-22a06b.svg)](#testing)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **0.8.0 · Park Studio Lite (Cloud SaaS + Local Client) & CEO Operating Loop**
@@ -20,13 +20,14 @@
   - **4 Steps + Phone QR Handoff**: `1 Viral Teardown → 2 Local Cut → 3 Titles & Covers → 4 Phone QR Handoff` (`/handoff/{token}` mobile receiver page for 1-tap video/cover save & caption copy).
   - **Standalone Cloud SaaS & White-Label Partners**: Run `park-studio cloud --with-lite --host 0.0.0.0 --port 8793` for accounts, credit ledgers, partner referral revenue splits, and OEM white-labeling; package clients with [`scripts/build-lite-client.sh`](scripts/build-lite-client.sh) (macOS) and [`scripts/install-lite.ps1`](scripts/install-lite.ps1) (Windows).
 - **CEO (Loop Designer) Cockpit & Live SSoT** ([`#ceo`](http://127.0.0.1:8792/#ceo)): Reads authoritative `Wendy.md` & `Loop Design.md` directly from disk with live 4-stage SQLite Chain of Evals, bottleneck diagnosis, and the `studio_get_ceo_context` MCP tool.
-- **Clean Dual-Repo Split — Operations Now Lives in [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops)**:
-  - **Content Machine (`park-studio`, this repo)**: Ideation, scripting, cutting, covers, multi-platform publishing, and business attribution.
-  - **OPS Machine ([`park-studio-ops`](https://github.com/zinan92/park-studio-ops))**: Lightweight standalone repo for 4-platform comments & DMs (Xiaohongshu, Douyin, WeChat Channels, X), native fan groups, daily AI newsletter broadcasts, and inbound survey tracking — **automatically shares `~/.park-studio/chrome-profile` on the same Mac with zero double QR-code scanning**.
+- **Two Repos, Clear Ownership — Operations Lives in [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops)**:
+  - **`park-studio` (this repo)**: ideation, scripting, cutting, covers, publishing, client attribution and receipts. **Source of truth for works and money received.**
+  - **[`park-studio-ops`](https://github.com/zinan92/park-studio-ops)**: comments & DMs, fan groups, daily newsletter, surveys. **Source of truth for comments and leads.**
+  - They talk over one small API: OPS pushes leads and a comment summary, and pulls back works and money received. See [Connecting to Park Studio OPS](#connecting-to-park-studio-ops).
 - **Built-in Park AI Daily RSS Feed (Zero-Obsidian Out of the Box)**: Automatically subscribes to [`https://park-ai-intel.com/newsletter/feed.xml`](https://park-ai-intel.com/newsletter/feed.xml) with local caching (15-min TTL + offline fallback) and seamless local-first merge — users without Obsidian still get full daily AI briefs, deep-reads, money/growth highlights, and 1-click `+ Add to Topics`.
 - **0.7.0 Daily 120-Minute Focus Plan & Business Ledger** ([`#today`](http://127.0.0.1:8792/#today) / [`#business`](http://127.0.0.1:8792/#business)): Timer-tracked daily focus, external resource trial ROI tracking, verified publish receipts, idempotent payment attribution, and resumable local jobs. Set `PARK_STUDIO_DEMO=1` only for an isolated demo.
 
-[Official Site & Live Demo](https://xuanti.park-ai-intel.com/en/) · [Lite Public Demo](https://xuanti.park-ai-intel.com/lite) · [Agent-First & MCP](#agent-first--mcp-live-canvas) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Architecture](#architecture) · [Safety Boundaries](#safety-boundaries) · [API Reference](#api-reference) · [For AI Agents](#for-ai-agents)
+[Official Site & Live Demo](https://xuanti.park-ai-intel.com/en/) · [Lite Public Demo](https://xuanti.park-ai-intel.com/lite) · [Agent-First & MCP](#agent-first--mcp-live-canvas) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Architecture](#architecture) · [OPS Link](#connecting-to-park-studio-ops) · [Safety Boundaries](#safety-boundaries) · [API Reference](#api-reference) · [For AI Agents](#for-ai-agents)
 
 </div>
 
@@ -89,8 +90,8 @@ All screenshots are generated in an isolated temp workspace via [`scripts/captur
 | **Topics, Money/Growth Highlights & Smart Benchmarks**: Read-only Obsidian AI dailies with pinned **💰 Money & Growth Highlights**, smart creator resolver (profile, share text, or single video → author), exact Douyin snowflake publish dates, and automatic daily incremental transcribe + AI teardown. | **Draft & Audit**: Clean separation between Drafts and Finalized-Ready-to-Shoot scripts with fullscreen teleprompter & 3-Way Audit. |
 | ![Dual-Mode Cut Workbench](docs/screenshots/02-cut.jpg) | ![12-Platform CDP Auto-Fill](docs/screenshots/03-publish.jpg) |
 | **Dual-Mode Cut (Zero-Jianying Rough Cut)**: `mlx-whisper` offline transcription → retake/pause removal + full-transcript Hook picker (contiguous multi-line merge, skips opening 30s) + **AI subtitle typo proofread** → `-16 LUFS` burned ASS captions + optional `16:9` aspect pad + English `.srt`; or Motion Spec Table via independent Cut Agent. | **Studio Covers & Publish Pack**: 6 motive titles (auto-syncing localized titles & `final/上传/文案.txt`), **Studio Cover Workshop (macOS Vision face scoring + PiP webcam auto-crop + Codex `image_gen` 3:4/4:3 + 16:9 blurred widen, with 1s local fallback)**, inline per-platform copy editor / 1-click copy / default hashtag presets, inline video preview, and selective logged-in CDP batch fill. |
-| ![Operations Funnel & AI Avatar](docs/screenshots/08-ops.jpg) | ![System & Platform Health](docs/screenshots/06-settings.jpg) |
-| **Operations & AI Avatar**: Per-video conversion funnel (Keep vs. Revisit), comment lead radar & demand clusters, and Douyin official AI Avatar console (3 hosted scenes + v2 persona). | **System & MCP Setup**: 12 opt-in platforms, Douyin CLI QR login, 1-click MCP installer for Antigravity / Claude Code / Codex, Cookie export/import, and `ZH / EN` bilingual UI with tactile micro-interactions. |
+| ![System & Platform Health](docs/screenshots/06-settings.jpg) | ![Honest Review](docs/screenshots/04-review-empty.jpg) |
+| **System & MCP Setup**: 12 opt-in platforms, Douyin CLI QR login, 1-click MCP installer for Antigravity / Claude Code / Codex, and Cookie export/import. | **Honest Review**: zero fake data. Empty states say so until real metrics are collected. |
 
 ---
 
@@ -133,7 +134,7 @@ park-studio doctor
 park-studio mcp install antigravity   # or: claude / codex / cursor
 ```
 
-*(For multi-platform comments, DMs, native fan groups, and survey conversion, install the companion repo [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops).)*
+*(For multi-platform comments, DMs, native fan groups, and survey conversion, install [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops) and open `http://127.0.0.1:8794/`. On the same computer it shares logins and connects automatically.)*
 
 Open `http://127.0.0.1:8792/` in your browser (click **`EN`** in the top bar for English). On macOS, you can enable the silent `launchd` background daemon (`com.parkstudio.server`) from **System** so `localhost:8792` and MCP stay online automatically at login without keeping a desktop window open.
 
@@ -146,9 +147,11 @@ Download `Park-Studio.dmg` from [Releases](https://github.com/zinan92/park-studi
 ```bash
 # Local 4-step Lite client with Phone QR Handoff
 park-studio serve --host 0.0.0.0 --port 8792   # open http://127.0.0.1:8792/lite
+# 0.0.0.0 lets your phone open the QR handoff page; everything else still answers this computer only
 
 # Standalone Cloud SaaS server (auth, credits, white-label partners, public /lite)
-park-studio cloud --with-lite --host 0.0.0.0 --port 8793
+# PARK_CLOUD_ADMIN_TOKEN guards plan upgrades and partner management (X-Admin-Token header); unset = those routes are closed
+PARK_CLOUD_ADMIN_TOKEN="a-long-random-string" park-studio cloud --with-lite --host 0.0.0.0 --port 8793
 
 # White-label macOS client build (bundles FFmpeg, boots into /lite)
 BRAND_NAME="Park Studio Lite" PARTNER_CODE="PARK" bash scripts/build-lite-client.sh
@@ -163,7 +166,26 @@ park-studio cookies import ~/Downloads/park-cookies.json # new Mac
 
 ---
 
+## Connecting to Park Studio OPS
+
+| Data | Source of truth | How the other side uses it |
+|---|---|---|
+| Works, publish records | Park Studio | OPS picks the source work of a lead |
+| Comments, DMs, leads | OPS | Today / Business / CEO pages show the summary OPS pushed, with its time |
+| Money received (posted receipts) | Park Studio | OPS shows "received" separately from the stage-based "expected" amount |
+
+- **Same computer**: OPS reads `~/.park-studio/link-token` by itself. Nothing to configure.
+- **Two computers**: here, run `park-studio serve --host 0.0.0.0` and `park-studio link` to see the token, then enter this computer's LAN address and the token in OPS under Settings. The token travels over plain HTTP, so use it only on a network you trust.
+- Clients are matched by a stable ID, so repeated syncs never duplicate them. Fields you edit here are kept, and clients you delete here stay deleted.
+- When both apps share one Chrome they wait for each other instead of driving it at the same time.
+- Until OPS has connected once, comment figures come from data left over from before the split, and the page says so.
+
+---
+
 ## Safety Boundaries
+
+- **This computer only**: the service has no login, so it accepts same-origin requests from this computer only. Other websites and other devices on your network are refused, except for the token-protected phone handoff page and OPS link. Behind a reverse proxy with its own login, allow it with `PARK_STUDIO_TRUSTED_HOSTS=your.domain`.
+- **Secrets are write-only**: API keys and webhooks are stored in `~/.park-studio/config.yaml` (`0600`); the API and pages only show whether one is saved.
 
 - **Creator owns the voice**: SOP & MCP instructions strictly forbid ghostwriting first drafts or picking topics behind your back.
 - **Human-in-the-loop publishing**: Draft auto-fill always stops before clicking final Publish with pre-submit screenshots — you review and approve each platform yourself.
@@ -180,7 +202,7 @@ Default local endpoint: `http://127.0.0.1:8792`
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/api/health` | Health check, Obsidian mount status & detected local AI engines |
-| `GET` | `/api/bootstrap` | Load config, goals/KPIs, pipeline, SOP item, 12 platforms & analytics |
+| `GET` | `/api/bootstrap` | Startup data. `?sections=core,source,library,projects,env,persona` returns only those parts; omit it for everything |
 | `GET` | `/api/events` | **SSE Live Canvas stream** for real-time Agent → UI updates |
 | `GET` | `/api/workflow/status` | Active SOP item, Weekly KPI, 30-day Reach & `nextForAgent` guidance |
 | `POST` | `/api/workflow/start` | Register creator's own topic & script into the active pipeline |
@@ -194,8 +216,9 @@ Default local endpoint: `http://127.0.0.1:8792`
 | `POST` | `/api/system/open-folder` | Reveal `final/上传/` package folder in macOS Finder / Linux file manager |
 | `GET` / `POST` | `/api/ceo` · `/api/ceo/logs` | Live SSoT reader (`Wendy.md` / `Loop Design.md`), 4-stage Chain of Evals & CEO decision log |
 | `GET` / `POST` | `/lite` · `/api/lite/*` · `/handoff/{token}` | 4-step local FFmpeg Lite client, silent/voiced video render, local 3-ratio covers & Phone QR Handoff |
-| `GET` / `POST` | `/cloud/api/*` | Standalone Cloud SaaS (auth, credit ledger, white-label partners, Cloud AI teardown/ASR/packaging) |
-| `GET` / `POST` | `/api/cli-adapters` · `/api/ops/overview` · `/api/ops/avatar` | Capability-routed official CLI, conversion funnel, Comment+Bio Boss Radar & Douyin AI Avatar console |
+| `GET` / `POST` | `/cloud/api/*` | Standalone Cloud SaaS (auth, credit ledger, Cloud AI teardown/ASR/packaging; plan upgrades and partner management need the admin token) |
+| `GET` / `PUT` | `/api/link/v1/works` · `/api/link/v1/leads` | Link to Park Studio OPS (Bearer token) |
+| `GET` / `POST` | `/api/cli-adapters` | Capability-routed official platform CLI status and QR login |
 | `POST` | `/api/benchmarks/accounts/resolve` · `/api/benchmarks/auto-teardown` | Resolve author from profile/video URL, decode true Douyin publish timestamps & auto-transcribe/teardown new videos (7d delta) |
 | `GET` / `POST` | `/api/inbox` · `/api/proactive/scan` | Background watcher & daily benchmark sync / viral signal scanner with quiet hours |
 | `GET` / `POST` | `/api/editroom/status` · `/api/editroom/install-mcp` | Probe local Editroom MCP (`:47920`) or install Editroom MCP config |
@@ -207,9 +230,11 @@ Default local endpoint: `http://127.0.0.1:8792`
 ## Testing
 
 ```bash
-PYTHONPATH=src python3 -m pytest -v
-# ==================== 100 passed ====================
+pip install -e ".[dev]"
+pytest
 ```
+
+Every push and PR runs the suite in a clean environment on Python 3.11 and 3.13.
 
 ---
 

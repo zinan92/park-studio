@@ -12,7 +12,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from . import business, config, db, metrics, platforms, preferences, receipts
+from . import business, config, db, link, metrics, platforms, preferences, receipts
 
 TZ = timezone(timedelta(hours=8))
 BUDGET = 120
@@ -80,7 +80,6 @@ class TaskSpec(BaseModel):
         "#pool",
         "#pub-pack",
         "#pub-confirm",
-        "#ops",
         "#review",
         "#dashboard",
         "#write",
@@ -137,12 +136,16 @@ def evidence(c):
             collectedAt=w["collected_at"],
         )
     money = business.summary(c)
-    prompts = [
-        dict(r)
-        for r in c.execute("""SELECT text,work_title AS work,comment_ts AS ts FROM comment_leads
-        WHERE status='pending' AND intent_tag='问价格/咨询' AND text!=''
-        ORDER BY comment_ts DESC LIMIT 5""")
-    ]
+    ops = link.signals(c)
+    if ops:
+        prompts = [dict(text=x["text"], work=x["workTitle"], ts=x["commentTs"]) for x in ops["candidates"][:5]]
+    else:
+        prompts = [
+            dict(r)
+            for r in c.execute("""SELECT text,work_title AS work,comment_ts AS ts FROM comment_leads
+            WHERE status='pending' AND intent_tag='问价格/咨询' AND text!=''
+            ORDER BY comment_ts DESC LIMIT 5""")
+        ]
     episodes = [
         dict(r)
         for r in c.execute("""SELECT id,episode,title FROM publish_episodes

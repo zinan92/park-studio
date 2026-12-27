@@ -310,7 +310,7 @@ final class ParkStudioDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
     private func pythonHasDeps(_ pyBin: String) -> Bool {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: pyBin)
-        p.arguments = ["-c", "import fastapi, uvicorn, yaml, httpx, websockets"]
+        p.arguments = ["-c", "import fastapi, uvicorn, yaml, httpx, websockets, multipart, qrcode"]
         p.standardOutput = FileHandle.nullDevice
         p.standardError = FileHandle.nullDevice
         do {
@@ -434,7 +434,7 @@ final class ParkStudioDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
 
             let rc1 = runStep(py, ["-m", "venv", venvDir])
             let pipBin = self.dataDirURL.appendingPathComponent("venv/bin/pip").path
-            let rc2 = (rc1 == 0) ? runStep(pipBin, ["install", "--quiet", "fastapi>=0.110", "uvicorn>=0.29", "pyyaml>=6.0", "httpx>=0.27", "websockets>=12.0"]) : rc1
+            let rc2 = (rc1 == 0) ? runStep(pipBin, ["install", "--quiet", "fastapi>=0.110", "uvicorn>=0.29", "pyyaml>=6.0", "httpx>=0.27", "websockets>=12.0", "python-multipart>=0.0.9", "qrcode>=7.4"]) : rc1
 
             DispatchQueue.main.async {
                 self.isBootstrappingVenv = false
@@ -519,7 +519,7 @@ final class ParkStudioDelegate: NSObject, NSApplicationDelegate, NSWindowDelegat
         <div style="max-width:480px;padding:32px;border-radius:16px;background:#1A1C1F;border:1px solid rgba(255,255,255,.08)">
           <h2 style="margin:0 0 8px;font-size:19px">首次启动 · 初始化本地运行环境</h2>
           <p style="margin:0 0 18px;font-size:13.5px;color:#9BA1A6;line-height:1.65">
-            未在本机 Python 中检测到 Park Studio 所需的 4 个轻量本地依赖（<code>fastapi</code>、<code>uvicorn</code>、<code>pyyaml</code>、<code>httpx</code>）。
+            未在本机 Python 中检测到 Park Studio 所需的轻量本地依赖。
             点击下方按钮自动在 <code>~/.park-studio/venv</code> 隔离安装，无需打开终端，也不会污染系统 Python。
           </p>
           <div style="display:flex;gap:10px">
