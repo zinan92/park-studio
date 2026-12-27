@@ -7,11 +7,8 @@ from typing import Any
 
 import yaml
 
-VALID_APP_MODES: tuple[str, ...] = ("full", "ops", "content")
-
 DEFAULT_CONFIG: dict[str, Any] = {
     "owner": "Creator",
-    "appMode": "full",              # full（全功能）| ops（纯运营监控）| content（纯内容生产与发布）
     "aiBackend": "gemini",          # gemini | claude | codex | api
     "aiModel": "neon",              # Gemini CLI 默认模型（留空则走 CLI 默认）
     "cutAgentBackend": "inherit",   # inherit（跟随全局）| gemini | claude | codex | custom
@@ -71,18 +68,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "newsletterItemsPath": "",
     "newsletterFeedUrl": "https://park-ai-intel.com/newsletter/feed.xml",
     "newsletterFeedEnabled": True,
-    "opsSurveyUrl": "https://park-ai-intel.com/consultation",
-    "opsSurveyAdminOrigin": "https://park-ai-intel.com",
-    "opsSurveyAdminPassword": "",
-    "opsSurveyIntervalDays": 3,
-    "opsRepoKeyword": "zinan92/park-studio",
-    "opsDailyPublicUrl": "https://park-ai-intel.com/newsletter/",
-    "opsGroupNames": {
-        "douyin": "抖音粉丝群",
-        "xhs": "小红书粉丝群",
-        "channels": "视频号粉丝群",
-        "wechat": "¥199 微信实战群",
-    },
     "obsidianFolders": {
         "newsletter": "006_ai daily newsletter",
         "saved": "002_个人收藏",
@@ -136,15 +121,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "conversion": True,
     },
 }
-
-
-def resolve_app_mode(cfg: dict[str, Any] | None = None) -> str:
-    """Resolve active root deployment mode: PARK_STUDIO_MODE env > config.appMode > 'full'."""
-    env_mode = os.environ.get("PARK_STUDIO_MODE", "").strip().lower()
-    if env_mode in VALID_APP_MODES:
-        return env_mode
-    raw = str((cfg or {}).get("appMode") or "full").strip().lower()
-    return raw if raw in VALID_APP_MODES else "full"
 
 
 def data_dir() -> Path:

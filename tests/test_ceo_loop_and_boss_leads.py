@@ -1,50 +1,12 @@
 from fastapi.testclient import TestClient
 
-from park_studio import app, ceo_loop, config, db, mcp_server, operations, vault
+from park_studio import app, ceo_loop, config, db, mcp_server, vault
 
 
 def _client(tmp_path, monkeypatch):
     monkeypatch.delenv("PARK_STUDIO_DEMO", raising=False)
     path = tmp_path / "ceo.db"
     return path, TestClient(app.create_app(path))
-
-
-def test_classify_boss_tier_dual_dimension():
-    s = operations.classify_boss_tier(
-        author_name="张总",
-        author_bio="20年外贸工厂创始人｜100人团队｜主营跨境供应链",
-        text="工作台",
-        digg_count=2,
-    )
-    assert s["tier"] == "S"
-    assert s["bossScore"] >= 65
-    assert s["reason"]
-
-    a = operations.classify_boss_tier(
-        author_name="李律师",
-        author_bio="执业12年企业法务律师｜专攻股权与劳动仲裁",
-        text="讲得很透彻，想要资料",
-        digg_count=1,
-    )
-    assert a["tier"] in ("S", "A")
-    assert a["bossScore"] >= 45
-
-    b = operations.classify_boss_tier(
-        author_name="全栈开发老王",
-        author_bio="独立开发者｜AI Agent 与自动化工作流交付",
-        text="交流下",
-        digg_count=0,
-    )
-    assert b["tier"] in ("B", "S", "A")
-    assert b["bossScore"] >= 30
-
-    c = operations.classify_boss_tier(
-        author_name="路人甲",
-        author_bio="",
-        text="工作台",
-        digg_count=0,
-    )
-    assert c["tier"] == "C"
 
 
 def test_ceo_ssot_live_reload_and_chain_of_evals(tmp_path, monkeypatch):
@@ -161,15 +123,7 @@ def test_ceo_ssot_live_reload_and_chain_of_evals(tmp_path, monkeypatch):
     assert post.json()["ok"] is True
     assert post.json()["item"]["title"] == "锁定本周核心动作：联系评论区 Top 3 真老板"
 
-    # 6) Ops overview exposes bossSummary + authorBio + leadTier
-    ops = client.get("/api/ops/overview").json()
-    assert ops["bossSummary"]["sCount"] == 1
-    assert ops["bossSummary"]["totalBosses"] == 1
-    assert ops["leads"][0]["authorBio"] == "50家门店连锁品牌创始人 CEO"
-    assert ops["leads"][0]["ipLabel"] == "浙江"
-    assert ops["leads"][0]["leadTier"] == "S"
-
-    # 7) MCP tool studio_get_ceo_context dispatches to /api/ceo
+    # 6) MCP tool studio_get_ceo_context dispatches to /api/ceo
     monkeypatch.setattr(mcp_server, "_call_backend", lambda m, u, b=None, **kw: client.request(m, u, json=b).json())
     mcp_res = mcp_server.dispatch_tool("studio_get_ceo_context", {})
     assert mcp_res["sourceMode"] == "live_ssot"

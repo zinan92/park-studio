@@ -44,7 +44,7 @@
   function renderChainOfEvals(ceo, compact = false) {
     const ev = ceo?.chainOfEvals;
     if (!ev || !Array.isArray(ev.stages)) return '';
-    const hrefMap = { L1: '#review', L2: '#ops', L3: '#ops', L4: '#business' };
+    const hrefMap = { L1: '#review', L2: '#business', L3: '#business', L4: '#business' };
     const cards = ev.stages.map(s => {
       const cls = s.status === 'warn' ? 'is-warn' : (s.status === 'good' ? 'is-good' : '');
       return `<a class="eval-card ${cls}" href="${hrefMap[s.id] || '#ceo'}">
@@ -54,8 +54,8 @@
       </a>`;
     }).join('');
     const bn = ev.bottleneck || {};
-    const bnHref = bn.stage === 'L3' || bn.stage === 'L2' ? '#ops' : (bn.stage === 'L4' ? '#business' : '#source');
-    const bnBtn = bn.stage === 'L3' ? '去自动获客看真老板 ›' : (bn.stage === 'L4' ? '看经营与收款 ›' : '去处理断点 ›');
+    const bnHref = bn.stage === 'L3' || bn.stage === 'L2' || bn.stage === 'L4' ? '#business' : '#source';
+    const bnBtn = bn.stage === 'L3' ? '去经营与客户跟进 ›' : (bn.stage === 'L4' ? '看经营与收款 ›' : '去处理断点 ›');
     return `
       <section class="eval-strip" aria-label="Chain of Evals">${cards}</section>
       ${bn.title ? `<div class="eval-bottleneck">
@@ -403,7 +403,7 @@
   async function openTaskWorkspace(t, d) {
     if (t.resourceReview) { location.hash = '#ceo/resources'; return; }
     if (t.noteId) { location.hash = '#ceo/notes'; return; }
-    if (t.action === '#ops' || t.key === 'follow') { location.hash = '#ops'; return; }
+    if (t.action === '#ops' || t.key === 'follow') { location.hash = '#business'; return; }
     if (PS.initialSync) await PS.initialSync;
     if (t.episodeId) PS.setActivePubEp(t.episodeId);
     if (t.key === 'record' && t.action === '#cut/import') return PS.openAutopilot();

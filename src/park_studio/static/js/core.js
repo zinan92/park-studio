@@ -257,90 +257,25 @@
     PS.toast(cur === 'dark' ? '已切换深色模式' : '已切换浅色模式');
   };
 
-  // 顶层部署模式：full（全功能）| content（纯内容生产与发布）| ops（纯运营：4平台聚合评论与私信）
-  PS.getAppMode = function () {
-    const p = (location.pathname || '/').replace(/\/+$/, '') || '/';
-    if (p === '/ops') return 'ops';
-    if (p === '/content') return 'content';
-    const raw = String(PS.S.appMode || PS.S.settings?.appMode || 'full').toLowerCase();
-    return ['full', 'ops', 'content'].includes(raw) ? raw : 'full';
-  };
+    // 顶层工作台（纯内容生产、发布与经营归因；多平台运营已拆至独立仓库 zinan92/park-studio-ops）
+  PS.getAppMode = function () { return 'content'; };
 
-  PS.setAppMode = async function (mode) {
-    if (!['full', 'ops', 'content'].includes(mode)) return;
-    try {
-      const r = await PS.api('POST', '/api/mode', { mode });
-      PS.S.appMode = r.appMode || mode;
-      if (r.config) PS.S.settings = { ...PS.S.settings, ...r.config };
-    } catch (_) {
-      PS.S.appMode = mode;
-      PS.S.settings.appMode = mode;
-    }
-    PS.save();
-    PS.rebuildChrome();
-    const nextPath = mode === 'ops' ? '/ops' : (mode === 'content' ? '/content' : '/');
-    const nextHash = mode === 'ops' ? '#ops' : '#today';
-    try { history.replaceState(null, '', nextPath + nextHash); } catch (_) { location.hash = nextHash; }
-    PS.route();
-    const labels = PS.lang === 'en'
-      ? { full: 'Full Mode', ops: 'OPS Mode', content: 'Content Mode' }
-      : { full: '完整模式', ops: '运营模式', content: '内容模式' };
-    PS.toast(`已切换至${labels[mode]} ✓`, 'good');
-  };
-
-  function wsListForMode(mode) {
-    if (mode === 'ops') {
-      return [
-        { key: 'ops',          name: '总览',     icon: 'dashboard', def: '#ops' },
-        { key: 'ops-funnel',   name: '群与问卷', icon: 'users',     def: '#ops/funnel' },
-        { key: 'ops-xhs',      name: '小红书',   icon: 'star',      def: '#ops/xhs' },
-        { key: 'ops-douyin',   name: '抖音',     icon: 'film',      def: '#ops/douyin' },
-        { key: 'ops-channels', name: '视频号',   icon: 'send',      def: '#ops/channels' },
-        { key: 'ops-x',        name: 'X',        icon: 'globe',     def: '#ops/x' },
-      ];
-    }
-    if (mode === 'content') {
-      return [
-        { key: 'today',    name: '今天', icon: 'dashboard', def: '#today' },
-        { key: 'topic',    name: '选题', icon: 'star',      def: '#source' },
-        { key: 'cut',      name: '剪辑', icon: 'film',      def: '#cut' },
-        { key: 'publish',  name: '发布', icon: 'send',      def: '#pub-confirm' },
-        { key: 'review',   name: '复盘', icon: 'chart',     def: '#review' },
-      ];
-    }
+  function wsListForMode() {
     return [
       { key: 'today',    name: '今天', icon: 'dashboard', def: '#today' },
       { key: 'topic',    name: '选题', icon: 'star',      def: '#source' },
       { key: 'cut',      name: '剪辑', icon: 'film',      def: '#cut' },
       { key: 'publish',  name: '发布', icon: 'send',      def: '#pub-confirm' },
-      { key: 'ops',      name: '运营', icon: 'users',     def: '#ops' },
       { key: 'business', name: '经营', icon: 'chart',     def: '#business' },
     ];
   }
 
   function wsOf(active) {
-    const mode = PS.getAppMode();
-    if (mode === 'ops') {
-      if (['ops-funnel', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(active)) return active;
-      if (['ops', 'ops-avatar', 'clients'].includes(active)) return 'ops';
-      if (['ceo', 'wendy'].includes(active)) return 'ceo';
-      return 'sys';
-    }
-    if (mode === 'content') {
-      if (['today'].includes(active)) return 'today';
-      if (['source', 'feed', 'chai', 'pool', 'write', 'audit', 'scripts', 'done'].includes(active)) return 'topic';
-      if (['cut-todo', 'cut', 'cut-done', 'materials'].includes(active)) return 'cut';
-      if (['pub-todo', 'pub-pack', 'pub-confirm', 'pub-sent'].includes(active)) return 'publish';
-      if (['review', 'conversion', 'dashboard', 'home', 'pipeline'].includes(active)) return 'review';
-      if (['ceo', 'wendy'].includes(active)) return 'ceo';
-      return 'today';
-    }
     if (['today'].includes(active)) return 'today';
     if (['source', 'feed', 'chai', 'pool', 'write', 'audit', 'scripts', 'done'].includes(active)) return 'topic';
     if (['cut-todo', 'cut', 'cut-done', 'materials'].includes(active)) return 'cut';
     if (['pub-todo', 'pub-pack', 'pub-confirm', 'pub-sent'].includes(active)) return 'publish';
-    if (['ops', 'ops-funnel', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x', 'ops-avatar', 'clients'].includes(active)) return 'ops';
-    if (['business', 'dashboard', 'home', 'pipeline', 'review', 'conversion'].includes(active)) return 'business';
+    if (['business', 'dashboard', 'home', 'pipeline', 'review', 'conversion', 'ops', 'ops-avatar', 'clients'].includes(active)) return 'business';
     if (['ceo', 'wendy'].includes(active)) return 'ceo';
     return 'today';
   }
@@ -421,16 +356,6 @@
       return [
         { id: 'review',     label: '同龄复盘 · 抖音分析', href: '#review',     on: active === 'review' },
         { id: 'conversion', label: '转化归因',            href: '#conversion', on: active === 'conversion' },
-      ];
-    }
-    if (['ops', 'ops-funnel', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(ws)) {
-      if (PS.getAppMode() === 'ops') return [];
-      const needN = Number(PS.S.opsHub?.summary?.needsReplyTotal ?? PS.S.opsOverview?.funnel?.highIntentPending ?? 0);
-      return [
-        { id: 'ops',        label: '聚合收件箱',     href: '#ops',        on: ['ops', 'ops-xhs', 'ops-douyin', 'ops-channels', 'ops-x'].includes(active), count: needN ? `${needN} 待回复` : '', hot: !!needN },
-        { id: 'ops-funnel', label: '群与问卷漏斗',   href: '#ops/funnel', on: active === 'ops-funnel' },
-        { id: 'ops-avatar', label: 'AI 分身控制台',  href: '#ops-avatar', on: active === 'ops-avatar' },
-        { id: 'clients',    label: '咨询客户 CRM',   href: '#clients',    on: active === 'clients', count: clientN || '' },
       ];
     }
     return [
@@ -592,16 +517,10 @@
 
   function ensureChrome() {
     const mode = PS.getAppMode();
-    if (chromeMounted && chromeMode === mode && document.getElementById('chromeTop')) return;
+    if (chromeMounted && document.getElementById('chromeTop')) return;
     chromeMounted = true;
-    chromeMode = mode;
-    const wsList = wsListForMode(mode);
-    const brandHref = mode === 'ops' ? '#ops' : '#today';
-    const isEn = PS.lang === 'en';
-    const modeTag = mode === 'ops' ? (isEn ? 'OPS' : '运营') : (mode === 'content' ? (isEn ? 'Content' : '内容') : '');
-    const modeLabels = isEn
-      ? { full: 'Full', content: 'Content', ops: 'OPS' }
-      : { full: '完整', content: '内容', ops: '运营' };
+    const wsList = wsListForMode();
+    const brandHref = '#today';
     document.getElementById('app').innerHTML = `
       <div class="app">
         <nav class="daily-nav">
@@ -620,7 +539,7 @@
                   <rect x="8.5" y="17.5" width="6" height="6" rx="1.8" fill="var(--cta-ink)" fill-opacity=".42"/>
                   <rect x="17.5" y="17.5" width="6" height="6" rx="1.8" fill="var(--cta-ink)" fill-opacity=".82"/>
                 </svg>
-                <b>Park Studio</b>${modeTag ? `<span class="mode-badge">${modeTag}</span>` : ''}
+                <b>Park Studio</b>
               </a>
             </div>
 
@@ -634,11 +553,6 @@
             </nav>
 
             <div class="top-right">
-              <div class="mode-seg lg-island" role="group" aria-label="部署模式切换" title="${isEn ? 'Switch Full / Content / OPS mode' : '切换 完整 / 内容 / 运营 模式'}">
-                <button type="button" data-set-mode="full" class="${mode === 'full' ? 'on' : ''}">${modeLabels.full}</button>
-                <button type="button" data-set-mode="content" class="${mode === 'content' ? 'on' : ''}">${modeLabels.content}</button>
-                <button type="button" data-set-mode="ops" class="${mode === 'ops' ? 'on' : ''}">${modeLabels.ops}</button>
-              </div>
               <a class="lg-btn lg-island ceo-pill-btn" id="ceoNavBtn" href="#ceo" title="CEO（Loop Designer）· Objective Function、Chain of Evals、三类资源调度与产出沉淀日志">
                 <span class="ceo-dot" aria-hidden="true"></span><span class="lbl">CEO</span>
               </a>
@@ -692,16 +606,10 @@
       const unread = PS.S.notifications.filter(n => !n.read).length;
       const onlineN = PS.activePlats().filter(p => PS.S.platformStatus[p]?.state === 'ok').length;
       const activeN = PS.activePlats().length;
-      const curM = PS.getAppMode();
-      const enM = PS.lang === 'en';
       host.insertAdjacentHTML('beforeend', `<div class="lg-menu" role="menu">
-        <div class="rp-lbl">${enM ? 'Workspace Mode' : '工作模式'}</div>
-        <button type="button" data-menu-mode="full">${enM ? 'Full Mode' : '完整模式'} ${curM === 'full' ? `<span class="pill accent" style="margin-left:auto">${enM ? 'Active' : '当前'}</span>` : ''}</button>
-        <button type="button" data-menu-mode="content">${enM ? 'Content Only' : '内容模式'} ${curM === 'content' ? `<span class="pill accent" style="margin-left:auto">${enM ? 'Active' : '当前'}</span>` : ''}</button>
-        <button type="button" data-menu-mode="ops">${enM ? 'OPS Only' : '运营模式'} ${curM === 'ops' ? `<span class="pill accent" style="margin-left:auto">${enM ? 'Active' : '当前'}</span>` : ''}</button>
-        <div class="rp-sep"></div>
         <div class="rp-lbl">系统与创作者中枢</div>
         <a href="#today">今日执行</a><a href="#wendy">Wendy</a><a href="#business">经营与归因</a>
+        <a href="https://github.com/zinan92/park-studio-ops" target="_blank" rel="noopener">${PS.icon('users', 'sm')}Park Studio OPS（独立运营仓） ↗</a>
         <a href="/lite">${PS.icon('spark', 'sm')}简洁版 Lite（普通用户 / 合作演示） <span class="pill good" style="margin-left:auto">4步出片</span></a>
         <div class="rp-sep"></div>
         <a href="#settings">${PS.icon('sliders', 'sm')}系统与体检 <span class="sub" style="margin-left:auto;font-size:11px">${onlineN}/${activeN}</span></a>
@@ -710,17 +618,13 @@
         <a href="#site">${PS.icon('globe', 'sm')}个人网站</a>
         <a href="#kb">${PS.icon('book', 'sm')}知识库（Obsidian）</a>
         <a href="#materials">${PS.icon('layers', 'sm')}视觉素材库</a>
-        <a href="#releases">${PS.icon('spark', 'sm')}上新 · 版本动态 <span class="pill accent" style="margin-left:auto">v0.5.1</span></a>
+        <a href="#releases">${PS.icon('spark', 'sm')}上新 · 版本动态 <span class="pill accent" style="margin-left:auto">v0.8.0</span></a>
         <button type="button" id="openNotifBtn">${PS.icon('bell', 'sm')}通知中心 ${unread ? `<span class="pill warn" style="margin-left:auto">${unread}</span>` : ''}</button>
         <div class="rp-sep"></div>
         <button type="button" id="langToggleMenu">🌐 ${PS.lang === 'en' ? '切换为简体中文' : 'Switch to English'}</button>
         <button type="button" id="themeToggleMenu">◐ 切换深浅外观</button>
       </div>`);
       PS.localizeDom?.(host);
-      host.querySelectorAll('[data-menu-mode]').forEach(b => b.onclick = () => {
-        host.querySelector('.lg-menu')?.remove();
-        PS.setAppMode(b.dataset.menuMode);
-      });
       host.querySelector('#langToggleMenu').onclick = () => { host.querySelector('.lg-menu')?.remove(); PS.toggleLang?.(); };
       host.querySelector('#themeToggleMenu').onclick = () => { host.querySelector('.lg-menu')?.remove(); PS.toggleTheme(); };
       host.querySelector('#openNotifBtn').onclick = () => {
@@ -1005,10 +909,6 @@
       if (Array.isArray(b.workflows)) PS.S.workflows = b.workflows;
       if (Array.isArray(b.inbox)) PS.S.inbox = b.inbox;
       if (b.cliAdapters) PS.S.cliAdapters = b.cliAdapters;
-      if (b.appMode) PS.S.appMode = b.appMode;
-      if (b.opsOverview) PS.S.opsOverview = b.opsOverview;
-      if (b.opsHub) PS.S.opsHub = b.opsHub;
-      if (b.opsFunnel) PS.S.opsFunnel = b.opsFunnel;
       if (b.proactive) PS.S.proactive = b.proactive;
       PS.S.needsOnboarding = !!b.needsOnboarding;
       PS.lastSyncError = '';

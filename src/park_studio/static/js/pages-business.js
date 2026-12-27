@@ -27,9 +27,6 @@
           error.textContent = '';
           try {
             await save(Object.fromEntries(new FormData(form)));
-            try {
-              PS.S.opsOverview = await PS.api('GET', '/api/ops/overview');
-            } catch (_) { /* The ledger write succeeded independently. */ }
             close();
             PS.toast('记录已更新', 'good');
             if (location.hash.split('/')[0] === '#business') PS.pages.business(location.hash.split('/')[1]);
@@ -131,7 +128,7 @@
           <div><small>已付费</small><strong>${s.paidClients} 人</strong></div>
         </section>
         ${data.candidates.length ? `<section class="card">
-          <div class="card-h"><h3>值得核对的评论</h3><a href="#ops" class="sub">查看全部 →</a></div>
+          <div class="card-h"><h3>值得核对的评论</h3><a href="https://github.com/zinan92/park-studio-ops" target="_blank" rel="noopener" class="sub">Park Studio OPS ↗</a></div>
           <p class="sub">抖音有 ${s.inquiryCandidates} 条可能涉及咨询或合作，另有 ${s.materialRequests} 条求资料。请核实需求和跟进情况，评论不计入咨询。</p>
           ${data.candidates.slice(0,3).map((c,i) => `<div class="biz-candidate">
             <div><small>${c.commentTs ? esc(new Date(c.commentTs*1000).toLocaleDateString('zh-CN',{timeZone:'Asia/Singapore'})) : '日期待核对'}　@${esc(c.authorName)} · ${esc(c.workTitle)}</small>
@@ -139,7 +136,7 @@
           </div>`).join('')}
         </section>` : ''}
         <section class="card">
-          <div class="card-h"><h3>客户记录</h3><a href="#ops" class="sub">查看评论 →</a></div>
+          <div class="card-h"><h3>客户记录</h3><a href="#clients" class="sub">客户管理 →</a></div>
           ${data.clients.length ? `<p class="sub">展开客户，关联作品、记录咨询或登记实收。${s.unattributed ? '还有 ' + s.unattributed + ' 条未关联作品。' : ''}</p>
               ${data.clients.map(c=>clientRow(c,data,Number(clientId))).join('')}` :
             '<div class="biz-empty"><b>还没有真实线索</b><p>从评论转入客户，或添加一位主动联系你的人。</p><button class="btn s" data-kind="client">录入第一条</button></div>'}
@@ -155,13 +152,15 @@
         const signal = event.target.closest('button[data-signal]');
         if (signal) {
           signal.disabled = true;
-          const {workId, commentId} = data.candidates[Number(signal.dataset.signal)];
+          const cand = data.candidates[Number(signal.dataset.signal)];
           try {
-            const result = await PS.api('POST','/api/ops/comments/to-client',{
-              workId, commentId, nextStep:'核实需求，确认是否需要跟进'
+            const created = await PS.api('POST', '/api/clients', {
+              name: cand.authorName || '抖音用户',
+              source: `抖音评论 · ${cand.workTitle || cand.workId || ''}`,
+              next_step: '核实需求，确认是否需要跟进',
+              note: `原文：${(cand.text || '').slice(0, 120)}`,
             });
-            PS.S.opsOverview = result.overview;
-            location.hash = '#business/' + result.client.id;
+            location.hash = '#business/' + created.id;
           } catch (e) {
             signal.disabled = false;
             PS.toast(e.message || '未保存', 'warn');

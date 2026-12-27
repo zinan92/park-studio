@@ -19,11 +19,10 @@
   - **Hybrid Cloud AI + Local FFmpeg Editing**: Heavy 4K raw videos stay 100% on the user's disk; local FFmpeg extracts a tiny ~2–3MB MP3 for cloud ASR (supporting both talking-head and silent screen recordings), while rough cutting, subtitle burning, and 3-ratio cover rendering run locally with ¥0 cloud GPU cost.
   - **4 Steps + Phone QR Handoff**: `1 Viral Teardown → 2 Local Cut → 3 Titles & Covers → 4 Phone QR Handoff` (`/handoff/{token}` mobile receiver page for 1-tap video/cover save & caption copy).
   - **Standalone Cloud SaaS & White-Label Partners**: Run `park-studio cloud --with-lite --host 0.0.0.0 --port 8793` for accounts, credit ledgers, partner referral revenue splits, and OEM white-labeling; package clients with [`scripts/build-lite-client.sh`](scripts/build-lite-client.sh) (macOS) and [`scripts/install-lite.ps1`](scripts/install-lite.ps1) (Windows).
-- **CEO (Loop Designer) Cockpit & Live SSoT** ([`#ceo`](http://127.0.0.1:8792/#ceo)): Reads authoritative `Wendy.md` & `Loop Design.md` directly from disk with live 4-stage SQLite Chain of Evals, bottleneck diagnosis, `studio_get_ceo_context` MCP tool, and read-only Comment + Profile Bio Boss Radar ([`#ops`](http://127.0.0.1:8792/#ops)).
-- **Root-Level Deployment Modes (`full` / `content` / `ops` — Built for Dual-Machine Split)**:
-  - `park-studio serve --mode full` — Complete Creator OS (`http://127.0.0.1:8792/`)
-  - `park-studio serve --mode content` — Content-Only studio (`/content`: Topics, Cut, Covers, Publish, Review — zero DM/ops clutter)
-  - `park-studio serve --mode ops` — OPS-Only inbox (`/ops`: disables raw-video watching and simplifies navigation to `Overview | Xiaohongshu | Douyin | WeChat Channels | X`; defaults strictly to comments & DMs that require your reply, with 1-click **Expand All** when you have spare time)
+- **CEO (Loop Designer) Cockpit & Live SSoT** ([`#ceo`](http://127.0.0.1:8792/#ceo)): Reads authoritative `Wendy.md` & `Loop Design.md` directly from disk with live 4-stage SQLite Chain of Evals, bottleneck diagnosis, and the `studio_get_ceo_context` MCP tool.
+- **Clean Dual-Repo Split — Operations Now Lives in [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops)**:
+  - **Content Machine (`park-studio`, this repo)**: Ideation, scripting, cutting, covers, multi-platform publishing, and business attribution.
+  - **OPS Machine ([`park-studio-ops`](https://github.com/zinan92/park-studio-ops))**: Lightweight standalone repo for 4-platform comments & DMs (Xiaohongshu, Douyin, WeChat Channels, X), native fan groups, daily AI newsletter broadcasts, and inbound survey tracking — **automatically shares `~/.park-studio/chrome-profile` on the same Mac with zero double QR-code scanning**.
 - **Built-in Park AI Daily RSS Feed (Zero-Obsidian Out of the Box)**: Automatically subscribes to [`https://park-ai-intel.com/newsletter/feed.xml`](https://park-ai-intel.com/newsletter/feed.xml) with local caching (15-min TTL + offline fallback) and seamless local-first merge — users without Obsidian still get full daily AI briefs, deep-reads, money/growth highlights, and 1-click `+ Add to Topics`.
 - **0.7.0 Daily 120-Minute Focus Plan & Business Ledger** ([`#today`](http://127.0.0.1:8792/#today) / [`#business`](http://127.0.0.1:8792/#business)): Timer-tracked daily focus, external resource trial ROI tracking, verified publish receipts, idempotent payment attribution, and resumable local jobs. Set `PARK_STUDIO_DEMO=1` only for an isolated demo.
 
@@ -121,22 +120,20 @@ All screenshots are generated in an isolated temp workspace via [`scripts/captur
 
 ## Quick Start
 
-### Option A: Local Source Install + Root Modes (`full` / `content` / `ops`)
+### Option A: Local Source Install
 
 ```bash
 git clone https://github.com/zinan92/park-studio.git
 cd park-studio
 bash scripts/install.sh
-
-# Run full OS or split across two machines (also supports PARK_STUDIO_MODE=full|content|ops):
-park-studio serve --mode full      # Full Creator OS (default)
-park-studio serve --mode content   # Content Only (/content: filming, cutting, covers, publishing)
-park-studio serve --mode ops       # OPS Only (/ops: 4-platform comments & DMs aggregate inbox)
+park-studio serve
 
 # Verify dependencies & register MCP into your Agent client
 park-studio doctor
 park-studio mcp install antigravity   # or: claude / codex / cursor
 ```
+
+*(For multi-platform comments, DMs, native fan groups, and survey conversion, install the companion repo [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops).)*
 
 Open `http://127.0.0.1:8792/` in your browser (click **`EN`** in the top bar for English). On macOS, you can enable the silent `launchd` background daemon (`com.parkstudio.server`) from **System** so `localhost:8792` and MCP stay online automatically at login without keeping a desktop window open.
 

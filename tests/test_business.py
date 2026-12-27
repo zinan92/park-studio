@@ -4,7 +4,7 @@ import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 
-from park_studio import business, db, operations, receipts
+from park_studio import business, db, receipts
 
 
 @pytest.fixture
@@ -80,11 +80,17 @@ def test_comment_to_payment_no_false_wins_or_count_multiplication(conn):
     api = TestClient(app)
     conn.execute("""INSERT INTO comment_leads(work_id,comment_id,author_name,work_title,intent,collected_at,updated_at)
                     VALUES('video1','comment1','test','演示','high_intent','today','today')""")
-    lead = operations.convert_lead_to_client(conn, work_id="video1", comment_id="comment1", amount=5000)
-    cid = lead["client"]["id"]
-    assert lead["overview"]["funnel"]["highIntentReplied"] == 0
+    cur = conn.execute(
+        "INSERT INTO clients(name, niche, stage, amount, source, next_step, note, created_at) VALUES (?,?,?,?,?,?,?,?)",
+        ("test", "抖音潜客", "新线索", 5000, "抖音评论 · 演示", "跟进", "", "today"),
+    )
+    cid = cur.lastrowid
+    conn.execute(
+        "INSERT INTO client_origin(client_id, platform, work_id, title, comment_id, updated_at) VALUES (?,?,?,?,?,?)",
+        (cid, "douyin", "video1", "演示", "comment1", "today"),
+    )
     conn.execute("UPDATE clients SET stage='已成交' WHERE id=?", (cid,))
-    assert operations.build_ops_overview(conn)["funnel"]["wonAmount"] == 0
+    assert business.summary(conn)["receivedCents"] == 0
     for need in ("原样保留\n这句话", "另一笔咨询", "另一笔咨询"):
         assert api.post("/api/business/consultations", json={"clientId": cid, "need": need}).is_success
     entry = dict(clientId=cid, cents=10099, reference="TX-1")
@@ -107,7 +113,7 @@ def test_comment_to_payment_no_false_wins_or_count_multiplication(conn):
     assert report["clients"][0]["commentId"] == "comment1"
     assert report["works"][0]["consultations"] == 2
     assert report["works"][0]["receivedCents"] == 20198
-    assert operations.build_ops_overview(conn)["funnel"]["wonAmount"] == 201.98
+    assert business.summary(conn)["receivedCents"] == 20198
     with pytest.raises(HTTPException):
         business.require_deletable(conn, cid)
     assert api.post(pay + "/1/void", json={"reason": "重复"}).is_success
