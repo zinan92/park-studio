@@ -272,7 +272,7 @@ def save_project(proj: dict[str, Any]) -> dict[str, Any]:
 
 
 def create_project(title: str = "未命名作品") -> dict[str, Any]:
-    pid = f"lite_{datetime.now().strftime('%m%d_%H%M%S')}_{secrets.token_hex(2)}"
+    pid = f"lite_{datetime.now().strftime('%m%d_%H%M%S')}_{secrets.token_hex(12)}"
     now = _now_iso()
     proj: dict[str, Any] = {
         "id": pid,
@@ -301,11 +301,13 @@ def create_project(title: str = "未命名作品") -> dict[str, Any]:
     return save_project(proj)
 
 
-def list_projects(limit: int = 30) -> list[dict[str, Any]]:
+def list_projects(limit: int = 30, *, only: set[str] | None = None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     root = lite_root()
     for pfile in root.glob("*/project.json"):
         try:
+            if only is not None and pfile.parent.name not in only:
+                continue
             d = json.loads(pfile.read_text(encoding="utf-8"))
             out.append({
                 "id": d.get("id"),
@@ -553,8 +555,17 @@ def build_lite_router(cloud_store: cloud_server.CloudStore) -> APIRouter:
             return s[7:].strip() if s.lower().startswith("bearer ") else s
         return str(cfg.get("cloudToken") or "").strip()
 
+    def _visible_projects(header: str | None, limit: int) -> list[dict[str, Any]]:
+        """公网版多人共用一台服务器：只列出访客浏览器自己记住的作品，不列出别人的。"""
+        if not _is_public_hosted():
+            return list_projects(limit=limit)
+        return list_projects(limit=limit, only={x.strip() for x in (header or "").split(",") if x.strip()})
+
     @router.get("/api/lite/status")
-    def api_lite_status(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    def api_lite_status(
+        authorization: str | None = Header(default=None),
+        x_lite_projects: str | None = Header(default=None),
+    ) -> dict[str, Any]:
         cfg = config.load_config()
         eng = detect_local_engine(cfg)
         tok = _tok(authorization, cfg)
@@ -579,7 +590,7 @@ def build_lite_router(cloud_store: cloud_server.CloudStore) -> APIRouter:
             "branding": branding,
             "cloudApiUrl": _resolve_cloud_client_base(cfg) or "embedded:/cloud",
             "cloudUser": cloud_user,
-            "projects": list_projects(limit=30),
+            "projects": _visible_projects(x_lite_projects, 30),
         }
 
     @router.put("/api/lite/config")
@@ -592,8 +603,8 @@ def build_lite_router(cloud_store: cloud_server.CloudStore) -> APIRouter:
         return {"ok": True, "config": {k: merged.get(k) for k in ("uiMode", "cloudApiUrl", "cloudUserEmail", "brandName", "partnerCode")}}
 
     @router.get("/api/lite/projects")
-    def api_lite_list_projects() -> dict[str, Any]:
-        return {"ok": True, "projects": list_projects(limit=40)}
+    def api_lite_list_projects(x_lite_projects: str | None = Header(default=None)) -> dict[str, Any]:
+        return {"ok": True, "projects": _visible_projects(x_lite_projects, 40)}
 
     @router.post("/api/lite/projects")
     def api_lite_create_project(req: LiteProjectCreateReq) -> dict[str, Any]:

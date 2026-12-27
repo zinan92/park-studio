@@ -172,8 +172,8 @@ def cmd_mcp(action: str, target: str = "") -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Park Studio — 开源本地内容生产线与多平台运营中控")
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "cloud", "check", "doctor", "cookies", "mcp", "static"])
+    parser = argparse.ArgumentParser(description="Park Studio — 开源本地内容生产线")
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "cloud", "check", "doctor", "cookies", "mcp", "link", "static"])
     parser.add_argument("subarg1", nargs="?", default="")
     parser.add_argument("subarg2", nargs="?", default="")
     parser.add_argument("--host", default="127.0.0.1")
@@ -200,6 +200,13 @@ def main() -> None:
 
     if args.command == "cookies":
         raise SystemExit(cmd_cookies(args.subarg1, args.subarg2))
+
+    if args.command == "link":
+        from . import link
+
+        print("Park Studio OPS 连接令牌（同一台电脑会自动读取；另一台电脑请填到 OPS「设置 → 连接 Park Studio」）：")
+        print(link.token())
+        return
 
     if args.command == "mcp":
         raise SystemExit(cmd_mcp(args.subarg1, args.subarg2))

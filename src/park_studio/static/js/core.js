@@ -258,9 +258,7 @@
   };
 
     // 顶层工作台（纯内容生产、发布与经营归因；多平台运营已拆至独立仓库 zinan92/park-studio-ops）
-  PS.getAppMode = function () { return 'content'; };
-
-  function wsListForMode() {
+  function workspaces() {
     return [
       { key: 'today',    name: '今天', icon: 'dashboard', def: '#today' },
       { key: 'topic',    name: '选题', icon: 'star',      def: '#source' },
@@ -275,7 +273,7 @@
     if (['source', 'feed', 'chai', 'pool', 'write', 'audit', 'scripts', 'done'].includes(active)) return 'topic';
     if (['cut-todo', 'cut', 'cut-done', 'materials'].includes(active)) return 'cut';
     if (['pub-todo', 'pub-pack', 'pub-confirm', 'pub-sent'].includes(active)) return 'publish';
-    if (['business', 'dashboard', 'home', 'pipeline', 'review', 'conversion', 'ops', 'ops-avatar', 'clients'].includes(active)) return 'business';
+    if (['business', 'dashboard', 'home', 'pipeline', 'review', 'conversion', 'clients'].includes(active)) return 'business';
     if (['ceo', 'wendy'].includes(active)) return 'ceo';
     return 'today';
   }
@@ -386,9 +384,7 @@
       { label: '已发 · 全平台真实矩阵与日历', kind: '发布', hash: '#pub-sent' },
       { label: '复盘与抖音作品分析', kind: '复盘', hash: '#review' },
       { label: '转化归因 · 自有站 UTM 漏斗', kind: '复盘', hash: '#conversion' },
-      { label: '运营 · 评论商机雷达与转化漏斗', kind: '运营', hash: '#ops' },
-      { label: '运营 · 抖音 AI 分身控制台', kind: '运营', hash: '#ops-avatar' },
-      { label: '咨询客户 CRM', kind: '运营', hash: '#clients' },
+      { label: '咨询客户 CRM', kind: '经营', hash: '#clients' },
       { label: '个人网站接入与连通性检查', kind: '系统', hash: '#site' },
       { label: '知识库 · Obsidian 接入文件夹与笔记检索', kind: '系统', hash: '#kb' },
       { label: '我的定位（完整定位卡）', kind: '系统', hash: '#position' },
@@ -506,20 +502,12 @@
   }
 
   let chromeMounted = false;
-  let chromeMode = '';
   let lastWsKey = '';
 
-  PS.rebuildChrome = function () {
-    chromeMounted = false;
-    chromeMode = '';
-    lastWsKey = '';
-  };
-
   function ensureChrome() {
-    const mode = PS.getAppMode();
     if (chromeMounted && document.getElementById('chromeTop')) return;
     chromeMounted = true;
-    const wsList = wsListForMode();
+    const wsList = workspaces();
     const brandHref = '#today';
     document.getElementById('app').innerHTML = `
       <div class="app">
@@ -588,9 +576,6 @@
         moveThumb(document.getElementById('mainPill'), document.getElementById('mainThumb'), '.lg-tab.on', false);
         location.hash = w.def;
       };
-    });
-    document.querySelectorAll('[data-set-mode]').forEach(btn => {
-      btn.onclick = () => PS.setAppMode(btn.dataset.setMode);
     });
     document.getElementById('dailyTheme').onclick=()=>PS.toggleTheme();
     document.getElementById('cmdkBtn').onclick = () => PS.cmdk();
@@ -666,31 +651,6 @@
     if (pubBadge) {
       pubBadge.hidden = !waitN;
       pubBadge.textContent = waitN ? String(waitN) : '';
-    }
-    const hub = PS.S.opsHub;
-    if (hub) {
-      const totNeed = Number(hub.summary?.needsReplyTotal || 0);
-      const opsBadge = document.querySelector('#mainPill [data-badge="ops"]');
-      if (opsBadge) {
-        opsBadge.hidden = !totNeed;
-        opsBadge.textContent = totNeed ? String(totNeed) : '';
-      }
-      for (const p of (hub.platforms || [])) {
-        const b = document.querySelector(`#mainPill [data-badge="ops-${p.id}"]`);
-        if (b) {
-          b.hidden = !p.needsReplyCount;
-          b.textContent = p.needsReplyCount ? String(p.needsReplyCount) : '';
-        }
-      }
-    }
-    const funnel = PS.S.opsFunnel;
-    if (funnel) {
-      const fBadge = document.querySelector('#mainPill [data-badge="ops-funnel"]');
-      const newIntake = Number(funnel.stages?.intake?.newCount || 0);
-      if (fBadge) {
-        fBadge.hidden = !newIntake;
-        fBadge.textContent = newIntake ? String(newIntake) : '';
-      }
     }
     const unread = (PS.S.notifications || []).filter(n => !n.read).length;
     const bellBadge = document.getElementById('bellBadge');
@@ -782,11 +742,44 @@
     document.querySelectorAll('.pop,.lg-menu').forEach(p => { if (!p.parentElement.contains(e.target)) p.remove(); });
   });
 
+  // 旧版链接（书签、历史安排）→ 现在的页面
+  const REDIRECT = { ops: 'business', 'ops-avatar': 'business' };
+
+  // 启动时只取通用数据（core）。下列页面第一次打开时再取各自需要的部分。
+  const PAGE_SECTIONS = {
+    dashboard: ['source'], home: ['source'],
+    source: ['source', 'library', 'projects'], feed: ['source', 'projects'], chai: ['source', 'projects'],
+    pool: ['source', 'projects'], write: ['source', 'projects'], audit: ['source', 'projects'],
+    scripts: ['source', 'projects'], done: ['source', 'projects'],
+    materials: ['library'],
+    cut: ['projects', 'env'], 'cut-todo': ['projects', 'env'], 'cut-done': ['projects', 'env'],
+    'pub-todo': ['projects'], 'pub-pack': ['projects'], 'pub-confirm': ['projects'], 'pub-sent': ['projects'],
+    settings: ['env', 'library'], system: ['env', 'library'],
+    kb: ['library', 'env'], said: ['library', 'env'], tree: ['library', 'env'],
+    position: ['persona'],
+  };
+  const loaded = new Set();
+  const currentPage = () => (location.hash || '#today').replace(/^#/, '').split('/')[0];
+  const missingSections = page => (PAGE_SECTIONS[page] || []).filter(x => !loaded.has(x));
+
   PS.pages = {};
-  PS.route = function () {
-    const raw = (location.hash || '#today').replace(/^#/, '');
-    const [head, sub, arg] = raw.split('/');
+  let routeSeq = 0;
+  PS.route = async function () {
+    const seq = ++routeSeq;
+    const [rawHead, sub, arg] = (location.hash || '#today').replace(/^#/, '').split('/');
+    const head = REDIRECT[rawHead] || rawHead;
     clearInterval(PS.dayTimer);
+    // 首次打开是「今天」时通用数据还在路上，其他页面要等它到
+    if (PS.initialSync && !['today', 'wendy', 'ceo', 'business'].includes(head)) {
+      await PS.initialSync;
+      if (seq !== routeSeq) return;
+    }
+    const missing = missingSections(head);
+    if (missing.length && PS.backendOnline) {
+      PS.shell(head, [], PS.skeleton ? PS.skeleton() : '');
+      await PS.syncFromBackend(missing);
+      if (seq !== routeSeq) return; // 等待期间又切了页面
+    }
     const fn = PS.pages[head] || PS.pages.dashboard;
     fn(sub, arg);
     window.scrollTo(0, 0);
@@ -800,13 +793,25 @@
     return data;
   };
 
-  PS.syncFromBackend = async function () {
+  PS.applyConfig = function (cfg) {
+    if (!cfg) return;
+    PS.S.settings = { ...PS.S.settings, ...cfg, modules: { ...PS.S.settings.modules, ...(cfg.modules || {}) } };
+    PS.S.daemon.chromePort = cfg.chromePort || 9333;
+    PS.S.daemon.feishuEnabled = !!cfg.feishuEnabled;
+    delete PS.S.daemon.feishuWebhook; // 旧版本曾把 Webhook 明文留在浏览器里
+    PS.S.daemon.wechatIlinkEnabled = !!cfg.wechatIlinkEnabled;
+  };
+
+  // 不传 sections：刷新通用数据和已经打开过的部分。
+  PS.syncFromBackend = async function (sections) {
+    const want = sections || [...new Set(['core', ...loaded, ...(PAGE_SECTIONS[currentPage()] || [])])];
     try {
-      const b = await PS.api('GET', '/api/bootstrap');
+      const b = await PS.api('GET', `/api/bootstrap?sections=${want.join(',')}`);
       PS.backendOnline = true;
-      PS.S.vaultStatus = b.vaultStatus;
-      PS.S.chromeStatus = b.chromeStatus;
-      PS.S.agents = b.agents;
+      want.forEach(x => loaded.add(x));
+      if (b.vaultStatus) PS.S.vaultStatus = b.vaultStatus;
+      if (b.chromeStatus) PS.S.chromeStatus = b.chromeStatus;
+      if (b.agents) PS.S.agents = b.agents;
       if (b.newsletterIssue) PS._newsletterIssue = b.newsletterIssue;
       if (b.savedDaily) PS._savedDaily = b.savedDaily;
       if (b.devDaily) PS._devDaily = b.devDaily;
@@ -837,8 +842,8 @@
       if (b.launchd) PS.S.launchd = b.launchd;
       if (b.analytics) PS.S.analytics = b.analytics;
       if (b.lastMetricsAt) PS.S.daemon.lastMetricsAt = b.lastMetricsAt;
-      PS.S.liveFollowerPlats = Object.keys(b.followersLive || {});
-      if (b.hasLiveFollowers || PS.backendOnline) {
+      if (b.followersLive) {
+        PS.S.liveFollowerPlats = Object.keys(b.followersLive);
         // 真实后端在线时完全以 SQLite 实测粉丝为准，彻底清零 data.js 残留演示数字（如旧公众号 19,113）
         const cleanFollowers = {};
         for (const pid of PS.PLAT_ORDER) {
@@ -847,13 +852,7 @@
         }
         PS.S.followers = cleanFollowers;
       }
-      if (b.config) {
-        PS.S.settings = { ...PS.S.settings, ...b.config, modules: { ...PS.S.settings.modules, ...(b.config.modules || {}) } };
-        PS.S.daemon.chromePort = b.config.chromePort || 9333;
-        PS.S.daemon.feishuEnabled = !!b.config.feishuEnabled;
-        PS.S.daemon.feishuWebhook = b.config.feishuWebhook || '';
-        PS.S.daemon.wechatIlinkEnabled = !!b.config.wechatIlinkEnabled;
-      }
+      PS.applyConfig(b.config);
       if (b.vault) {
         if (b.vault.newsletter?.length) PS.S.sources.newsletter = b.vault.newsletter;
         if (b.vault.saved?.length) PS.S.sources.saved = b.vault.saved;
@@ -897,7 +896,7 @@
       if (b.syncState) PS.S.syncState = b.syncState;
       if (b.daemonLogs?.length) PS.S.daemonLogs = b.daemonLogs;
       if (b.positioning && Object.keys(b.positioning).length) PS.S.positioning = b.positioning;
-      PS.S.studioPositioning = b.studioPositioning || null;
+      if ('studioPositioning' in b) PS.S.studioPositioning = b.studioPositioning || null;
       if (b.benchmarks) PS.S.benchmarks = b.benchmarks;
       if (b.kb) PS.S.kb = b.kb;
       if (b.materials) PS.S.materials = b.materials;
@@ -910,7 +909,7 @@
       if (Array.isArray(b.inbox)) PS.S.inbox = b.inbox;
       if (b.cliAdapters) PS.S.cliAdapters = b.cliAdapters;
       if (b.proactive) PS.S.proactive = b.proactive;
-      PS.S.needsOnboarding = !!b.needsOnboarding;
+      if ('needsOnboarding' in b) PS.S.needsOnboarding = !!b.needsOnboarding;
       PS.lastSyncError = '';
       PS.save();
     } catch (e) {
@@ -923,7 +922,9 @@
     if (id) PS.S.activePubEpId = id;
   };
 
-  PS.openOnboarding = function (initialStep = 1) {
+  PS.openOnboarding = async function (initialStep = 1) {
+    const need = ['env', 'source'].filter(x => !loaded.has(x));
+    if (need.length) await PS.syncFromBackend(need);
     let step = initialStep; // 1: platforms | 2: agents & exec | 3: dependencies
     const selected = new Set(PS.activePlats());
     let pickedAi = PS.S.settings.aiBackend || 'gemini-api';
@@ -1232,7 +1233,7 @@
               benchmarks: obBenchmarks,
             });
             if (r.platformStatus) PS.S.platformStatus = { ...PS.S.platformStatus, ...r.platformStatus };
-            if (r.config) PS.S.settings = { ...PS.S.settings, ...r.config };
+            PS.applyConfig(r.config);
             if (r.benchmarks) PS.S.benchmarks = r.benchmarks;
             if (r.daemonLogs) PS.S.daemonLogs = r.daemonLogs;
             PS.S.needsOnboarding = false;
@@ -1282,28 +1283,17 @@
 
   PS.boot = async function () {
     window.addEventListener('hashchange', PS.route);
-    const pathMode = PS.getAppMode();
-    if (!location.hash || location.hash === '#home') {
-      history.replaceState(null, '', pathMode === 'ops' ? '#ops' : '#today');
-    }
-    if (pathMode !== 'ops' && ['#today', '#wendy'].includes(location.hash)) {
-      PS.route();
+    if (!location.hash || location.hash === '#home') history.replaceState(null, '', '#today');
+    if (['#today', '#wendy'].includes(location.hash)) {
+      PS.route(); // 今天页自己取数，不等通用数据
       PS.initialSync = PS.syncFromBackend();
       await PS.initialSync;
-      if (PS.getAppMode() === 'ops') {
-        PS.rebuildChrome();
-        history.replaceState(null, '', '#ops');
-        PS.route();
-      }
     } else {
       await PS.syncFromBackend();
-      if (PS.getAppMode() === 'ops' && ['#today', '#home', ''].includes(location.hash)) {
-        history.replaceState(null, '', '#ops');
-      }
       PS.route();
     }
     PS.connectLiveEvents();
-    if (PS.S.needsOnboarding && PS.getAppMode() !== 'ops' && !['#today', '#wendy', '#business'].includes(location.hash)) {
+    if (PS.S.needsOnboarding && !['#today', '#wendy', '#business'].includes(location.hash)) {
       setTimeout(() => PS.openOnboarding(), 180);
     }
   };

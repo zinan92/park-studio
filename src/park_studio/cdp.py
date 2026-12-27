@@ -20,7 +20,7 @@ from typing import Any, Awaitable, Callable
 import httpx
 import websockets
 
-from . import config
+from . import chrome_lock, config
 
 
 def find_chrome_binary() -> str | None:
@@ -182,6 +182,16 @@ class CDPClient:
         self._session_aliases: dict[str, str] = {}
 
     async def __aenter__(self) -> "CDPClient":
+        # OPS 与本应用共用同一个 Chrome：先取得跨进程锁，避免两边同时操作页面。
+        self._lease = chrome_lock.hold(_profile_of(), other="Park Studio OPS", wait_s=90.0)
+        await self._lease.__aenter__()
+        try:
+            return await self._connect()
+        except BaseException:
+            await self._lease.__aexit__(None, None, None)
+            raise
+
+    async def _connect(self) -> "CDPClient":
         try:
             self._ws = await websockets.connect(self.ws_url, max_size=16 * 1024 * 1024, proxy=None)
         except TypeError:
@@ -206,6 +216,7 @@ class CDPClient:
             if not fut.done():
                 fut.set_exception(RuntimeError("CDP 连接已关闭"))
         self._pending.clear()
+        await self._lease.__aexit__(None, None, None)
 
     async def _read_loop(self) -> None:
         try:

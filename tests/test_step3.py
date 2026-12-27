@@ -6,7 +6,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from park_studio import app as app_mod, config, daemon, dailies, projects, publisher
+from park_studio import app as app_mod, config, daemon, projects, publisher
 
 
 def test_mp4_faststart_validator(tmp_path: Path) -> None:

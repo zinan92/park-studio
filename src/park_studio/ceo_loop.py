@@ -19,7 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from . import business, config, db
+from . import business, config, db, link
 
 CN = timezone(timedelta(hours=8))
 
@@ -436,6 +436,11 @@ def compute_chain_of_evals(conn: sqlite3.Connection) -> dict[str, Any]:
         ).fetchone()
         boss_sa = int(t_row["sa"] or 0)
         partner_b = int(t_row["b"] or 0)
+
+    ops = link.signals(conn)
+    if ops:  # 评论归 OPS 管理，旧评论表只在从未连接 OPS 时使用
+        scanned_comments, high_intent, replied_cnt = ops["scanned"], ops["highIntent"], ops["replied"]
+        boss_sa, partner_b, has_tier = ops["tierSA"], ops["tierB"], True
 
     biz_sum = business.summary(conn)
     real_clients = int(biz_sum.get("totalClients", 0) or 0)

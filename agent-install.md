@@ -7,7 +7,7 @@
 1. 克隆仓库到本地目录（例如 ~/park-studio，如果还没有）：
    git clone https://github.com/zinan92/park-studio.git
    cd park-studio
-2. 创建虚拟环境并安装核心依赖（含 fastapi / uvicorn / pyyaml / httpx / websockets）：
+2. 创建虚拟环境并安装核心依赖（含 fastapi / uvicorn / pyyaml / httpx / websockets / python-multipart / qrcode）：
    python3 -m venv .venv && source .venv/bin/activate && pip install -e .
 3. 运行内置环境自检，确认所有必需项 [OK]（并告诉我哪些可选依赖缺失）：
    park-studio doctor

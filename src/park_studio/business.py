@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field, StrictInt
 
-from . import db
+from . import db, link
 
 # Ordered tuples (name,niche,stage,amount,source,next_step,note) from 23dd09c^.
 # Do not match on names alone. Only the unchanged three-row seed is eligible.
@@ -110,9 +110,15 @@ def summary(conn: sqlite3.Connection) -> dict[str, Any]:
     """,
         (_today().isoformat()[:7],),
     ).fetchone()
-    signals = conn.execute(f"""SELECT COUNT(*) FILTER (WHERE {_INQUIRY}),
-            COUNT(*) FILTER (WHERE intent_tag='求清单/教程')
-        FROM comment_leads WHERE {_PENDING}""").fetchone()
+    # 评论归 OPS 管理。连接过 OPS 就用它推送的概况；否则退回拆分前留下的旧评论表。
+    ops = link.signals(conn)
+    signals = (
+        (ops["inquiryCandidates"], ops["materialRequests"])
+        if ops
+        else conn.execute(f"""SELECT COUNT(*) FILTER (WHERE {_INQUIRY}),
+                COUNT(*) FILTER (WHERE intent_tag='求清单/教程')
+            FROM comment_leads WHERE {_PENDING}""").fetchone()
+    )
     archive = conn.execute("SELECT v FROM kv WHERE k=?", (_ARCHIVE,)).fetchone()
     return {
         "totalClients": row[0],
@@ -124,6 +130,7 @@ def summary(conn: sqlite3.Connection) -> dict[str, Any]:
         "monthReceivedCents": cash[2],
         "inquiryCandidates": signals[0],
         "materialRequests": signals[1],
+        "signalsAsOf": ops["asOf"] if ops else "",
         "quarantined": len(json.loads(archive[0])) if archive else 0,
     }
 
@@ -132,7 +139,7 @@ def _has_receipts(conn: sqlite3.Connection) -> bool:
     return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE name='publish_receipts'").fetchone())
 
 
-def _sources(conn: sqlite3.Connection) -> list[dict]:
+def sources(conn: sqlite3.Connection) -> list[dict]:
     """Offer platform posts plus creator-confirmed episodes still waiting on a platform match."""
     rows = [
         dict(r)
@@ -180,6 +187,25 @@ def paid_by_work(conn, platform: str) -> dict[str, int]:
     }
 
 
+def _candidates(conn: sqlite3.Connection) -> list[dict]:
+    """可能是咨询、且还没有记为客户的评论。"""
+    ops = link.signals(conn)
+    rows = (
+        ops["candidates"]
+        if ops
+        else [
+            dict(r)
+            for r in conn.execute(f"""
+            SELECT platform,work_id AS workId,comment_id AS commentId,work_title AS workTitle,
+                   author_name AS authorName,text,comment_ts AS commentTs
+            FROM comment_leads WHERE {_PENDING} AND {_INQUIRY}
+            ORDER BY comment_ts DESC, intent_score DESC LIMIT 30""")
+        ]
+    )
+    known = {tuple(r) for r in conn.execute("SELECT platform,comment_id FROM client_origin WHERE comment_id IS NOT NULL")}
+    return [r for r in rows if (r["platform"], r["commentId"]) not in known][:10]
+
+
 def report(conn: sqlite3.Connection) -> dict:
     # One origin per client; aggregate cash and contacts separately to avoid multiplying amounts.
     rows = conn.execute(f"""
@@ -218,17 +244,10 @@ def report(conn: sqlite3.Connection) -> dict:
         item["paidClients"] += int(c["receivedCents"] > 0)
         item["receivedCents"] += c["receivedCents"]
     return {
-        "candidates": [
-            dict(r)
-            for r in conn.execute(f"""
-            SELECT work_id AS workId,comment_id AS commentId,work_title AS workTitle,
-                   author_name AS authorName,text,comment_ts AS commentTs
-            FROM comment_leads WHERE {_PENDING} AND {_INQUIRY}
-            ORDER BY comment_ts DESC, intent_score DESC LIMIT 10""")
-        ],
+        "candidates": _candidates(conn),
         "summary": summary(conn),
         "clients": clients,
-        "sources": _sources(conn),
+        "sources": sources(conn),
         "works": sorted(
             works.values(), key=lambda item: (item["receivedCents"], item["consultations"]), reverse=True
         ),
@@ -290,7 +309,7 @@ def register(app: FastAPI, conn: sqlite3.Connection) -> None:
             src = next(
                 (
                     x
-                    for x in _sources(conn)
+                    for x in sources(conn)
                     if x["platform"] == req.platform
                     and x["workId"] == req.workId
                     and x["episodeId"] == req.episodeId

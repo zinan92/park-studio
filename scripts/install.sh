@@ -9,9 +9,9 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-python3 - <<'PY' || pip3 install --user fastapi uvicorn pyyaml httpx websockets pydantic
+python3 - <<'PY' || pip3 install --user -e "$ROOT"
 import importlib
-for mod in ("fastapi", "uvicorn", "yaml", "httpx", "websockets", "pydantic"):
+for mod in ("fastapi", "uvicorn", "yaml", "httpx", "websockets", "pydantic", "multipart", "qrcode"):
     importlib.import_module(mod)
 print("依赖已齐备 ✓")
 PY

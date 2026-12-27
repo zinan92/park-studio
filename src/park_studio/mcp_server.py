@@ -220,7 +220,7 @@ TOOLS.extend([
          "day":{"type":"string"},"goal":{"type":"string"},"reason":{"type":"string"},
          "tasks":{"type":"array","items":{"type":"object","required":["title","minutes","detail","action"],"properties":{
            "minutes":{"type":"integer","minimum":1,"maximum":120},"title":{"type":"string"},"detail":{"type":"string"},
-           "action":{"type":"string","enum":["#ceo","#ceo/resources","#ceo/notes","#ceo/receipts","#ceo/jobs","#ceo/style","#wendy","#wendy/resources","#wendy/receipts","#wendy/jobs","#wendy/style","#business","#cut/import","#pool","#pub-pack","#pub-confirm","#ops","#review","#dashboard","#write"]}}}}}}},
+           "action":{"type":"string","enum":["#ceo","#ceo/resources","#ceo/notes","#ceo/receipts","#ceo/jobs","#ceo/style","#wendy","#wendy/resources","#wendy/receipts","#wendy/jobs","#wendy/style","#business","#cut/import","#pool","#pub-pack","#pub-confirm","#review","#dashboard","#write"]}}}}}}},
     {"name":"studio_record_learning","description":"追加有证据的经营判断或下一步。原话只记录本人输入，不能把预算、联系计划当成已经执行。",
      "inputSchema":{"type":"object","required":["kind","body"],"properties":{"body":{"type":"string"},"kind":{"type":"string","enum":["原话","反馈","结果","判断","下一步"]}}}},
     {"name":"studio_resource_option","description":"登记达到具体结果所需的资源和验收条件，比较内部执行、自动化或外部人力。cost 为预计每月人民币，hours 为每月可节省的本人小时，0 表示待测。只记录，无外部动作。",

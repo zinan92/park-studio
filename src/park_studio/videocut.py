@@ -11,7 +11,6 @@
 """
 from __future__ import annotations
 
-import bisect
 import difflib
 import json
 import re

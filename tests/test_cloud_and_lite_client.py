@@ -1,9 +1,6 @@
-import base64
-import shutil
 import subprocess
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from park_studio import app, cloud_server, lite_client
@@ -43,7 +40,9 @@ def _make_synthetic_video(out_path: Path) -> bool:
 def test_cloud_saas_auth_partner_credits_and_sync(tmp_path, monkeypatch):
     monkeypatch.setenv("PARK_STUDIO_CLOUD_DB", str(tmp_path / "cloud.db"))
     cloud_app = cloud_server.create_cloud_app(db_path=tmp_path / "cloud.db")
+    monkeypatch.setenv("PARK_CLOUD_ADMIN_TOKEN", "admin-test")
     c = TestClient(cloud_app)
+    admin = {"X-Admin-Token": "admin-test"}
 
     # 1) Create a white-label channel partner
     p = c.post(
@@ -56,6 +55,7 @@ def test_cloud_saas_auth_partner_credits_and_sync(tmp_path, monkeypatch):
             "splitPct": 50,
             "bonusCredits": 80,
         },
+        headers=admin,
     )
     assert p.status_code == 200
     assert p.json()["partner"]["code"] == "VIP88"
@@ -80,12 +80,12 @@ def test_cloud_saas_auth_partner_credits_and_sync(tmp_path, monkeypatch):
     assert c.post("/cloud/api/auth/login", json={"email": "creator@example.com", "password": "secret123"}).status_code == 200
 
     # 5) Upgrade to lifetime -> adds 600 credits + counts toward partner revenue split
-    up = c.post("/cloud/api/billing/upgrade", json={"plan": "lifetime"}, headers=headers)
+    up = c.post("/cloud/api/billing/upgrade", json={"plan": "lifetime"}, headers={**headers, **admin})
     assert up.status_code == 200
     assert up.json()["user"]["plan"] == "lifetime"
     assert up.json()["user"]["credits"] == 780
 
-    stats = c.get("/cloud/api/partners/VIP88/stats").json()
+    stats = c.get("/cloud/api/partners/VIP88/stats", headers=admin).json()
     assert stats["referredUsers"] == 1
     assert stats["paidLifetime"] == 1
     assert stats["estimatedGrossRmb"] == 238

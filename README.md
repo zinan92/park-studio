@@ -10,7 +10,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-local-009688.svg)](https://fastapi.tiangolo.com)
 [![MCP Server](https://img.shields.io/badge/MCP-20%20Tools%20%2B%20SSE-6e40c9.svg)](#agent-first--mcp-实时联动)
 [![macOS App](https://img.shields.io/badge/macOS-WKWebView%20DMG-111111.svg)](https://github.com/zinan92/park-studio/releases/latest)
-[![Tests](https://img.shields.io/badge/tests-103%20passed-22a06b.svg)](#验证与测试)
+[![Tests](https://img.shields.io/badge/tests-pytest-22a06b.svg)](#验证与测试)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 **0.8.0 · Park Studio Lite（云 SaaS + 本地 Client）+ CEO 经营闭环**
@@ -20,13 +20,14 @@
   - **4 步出片**：`1 拆爆款` → `2 本地剪辑` → `3 标题与封面` → `4 扫码发手机`（`GET /handoff/{token}` 局域网/公网二维码手机接收页，一键保存成片、三比例封面与复制五平台文案，零自动发布封号风险）。
   - **独立云端 SaaS 与白标能力**：`park-studio cloud --with-lite --host 0.0.0.0 --port 8793` 一键启动云端账号、点数账本、渠道合伙人邀请码分成与白标定制；配套 macOS 白标打包脚本 [`scripts/build-lite-client.sh`](scripts/build-lite-client.sh) 与 Windows 一键安装脚本 [`scripts/install-lite.ps1`](scripts/install-lite.ps1)。
 - **CEO（Loop Designer）驾驶舱与唯一正本（SSoT）**（[`#ceo`](http://127.0.0.1:8792/#ceo)）：右上角常驻 `CEO` 入口，零缓存实时读取外部 `Wendy.md` 与 `Loop Design.md` 唯一正本（配置 `parkOsDir` / `originalOutputDir` / `transcriptDir`），联动本机 SQLite 实时 4 阶 **Chain of Evals** 自动定位唯一核心矛盾；新增 MCP 工具 `studio_get_ceo_context`。
-- **双仓分工 · 多平台运营已独立拆分至 [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops)**：
-  - **内容机（本仓库 `park-studio`）**：聚焦选题、写稿、剪辑、封面、多平台发布与经营收款归因，零运营噪音。
-  - **运营机（独立仓库 [`park-studio-ops`](https://github.com/zinan92/park-studio-ops)）**：轻量独立运行，聚合小红书 / 抖音 / 视频号 / X 评论与私信、本地粉丝群进群追踪、每日 AI 日报群发与需求问卷回流；**同机默认共享 `~/.park-studio/chrome-profile`，无需二次扫码**。
+- **双仓分工 · 多平台运营在 [`zinan92/park-studio-ops`](https://github.com/zinan92/park-studio-ops)**：
+  - **本仓库 `park-studio`**：选题、写稿、剪辑、封面、发布，以及客户来源与实收。**作品和实收以这里为准。**
+  - **[`park-studio-ops`](https://github.com/zinan92/park-studio-ops)**：评论与私信、粉丝群、日报群发、需求问卷。**评论和线索以那里为准。**
+  - 两边通过一个小接口对接：OPS 推送线索与评论概况，取回作品清单与实收。详见 [与 Park Studio OPS 对接](#与-park-studio-ops-对接)。
 - **内置 Park 每日 AI 情报 RSS 订阅（零 Obsidian 开箱即看）**：默认接入 [`https://park-ai-intel.com/newsletter/feed.xml`](https://park-ai-intel.com/newsletter/feed.xml) 并本地缓存（15 分钟刷新、断网回退旧缓存），本地有 Obsidian 日报时自动优先本地、缺失期次自动用 RSS 补齐，完整支持深读正文、搞钱与增长亮点置顶及一键加入选题。
 - **0.7.0 每日 120 分钟专注工作台**（[`#today`](http://127.0.0.1:8792/#today) / [`#business`](http://127.0.0.1:8792/#business)）：单主焦点计时、外部资源试做 ROI 评估、发布回执三态核验、支付凭证防重入账、可恢复后台任务与自动剪辑/标题偏好学习。新安装默认零演示数据（仅 `PARK_STUDIO_DEMO=1` 开启演示）。
 
-[官网与在线演示](https://xuanti.park-ai-intel.com/) · [简洁版 Lite 公测](https://xuanti.park-ai-intel.com/lite) · [Agent-First + MCP](#agent-first--mcp-实时联动) · [长什么样](#长什么样) · [核心理念](#核心理念) · [快速开始](#快速开始) · [架构](#架构) · [安全边界](#安全边界) · [API 参考](#api-参考) · [For AI Agents](#for-ai-agents)
+[官网与在线演示](https://xuanti.park-ai-intel.com/) · [简洁版 Lite 公测](https://xuanti.park-ai-intel.com/lite) · [Agent-First + MCP](#agent-first--mcp-实时联动) · [长什么样](#长什么样) · [核心理念](#核心理念) · [快速开始](#快速开始) · [架构](#架构) · [与 OPS 对接](#与-park-studio-ops-对接) · [安全边界](#安全边界) · [API 参考](#api-参考) · [For AI Agents](#for-ai-agents)
 
 </div>
 
@@ -80,11 +81,11 @@ park-studio mcp config                # 查看标准 JSON / TOML 配置片段
 - **中间「数据趋势」**：左侧看全平台总粉丝占比构成条，右侧一键切换 **每期触达（播放量）** / **每日涨掉粉（双向柱状图）** / **累计总粉丝**。
 - **底部「各平台趋势」**：支持 **12 平台按需启用**（抖音、小红书、B 站、视频号、YouTube、X、公众号、TikTok、Instagram、Threads、LinkedIn、Meta），已接入平台同时展示真实粉丝与实测总播放，未接入平台安静显示「未接入」。
 
-### 2. 工厂流水线 + 6 大极简工作台 + 3 套声明式 SOP 模板
-专业模式保留 6 个工作台，单条内容在写稿 / 审稿 / 剪辑 / 打包 / 发布顶部共用统一 6 工位进度条：
+### 2. 工厂流水线 + 5 大极简工作台 + 3 套声明式 SOP 模板
+专业模式有 5 个工作台，单条内容在写稿 / 审稿 / 剪辑 / 打包 / 发布顶部共用统一 6 工位进度条：
 
 ```text
-[ 中控（总览 · 流水线/回收站） | 选题（日报/对标 · 选题与写稿） | 剪辑（剪辑工作台 · 视觉素材库） | 发布（标题封面 · 一键填表） | 运营（转化漏斗 · 评论雷达 · AI 分身） | 复盘（同龄/抖音深度分析） ]
+[ 今天 | 选题（日报/对标 · 选题与写稿） | 剪辑（剪辑工作台 · 视觉素材库） | 发布（标题封面 · 一键填表） | 经营（收款归因 · 中控大屏 · 复盘 · 流水线/回收站） ]
 ```
 
 内置 3 套数据驱动 SOP：`talk_video`（口播视频主流程）、`screen_or_broll`（非口播/录屏混剪）、`text_card`（纯图文/英文短帖）；全站配备毛玻璃自定义下拉组件、顶部流光活动条、右下角实时任务计时胶囊与可静音 Web Audio 点击微交互反馈。
@@ -109,12 +110,11 @@ park-studio mcp config                # 查看标准 JSON / TOML 配置片段
 | ![双模式本地剪辑台](docs/screenshots/02-cut.jpg) | ![12 平台自研 CDP 自动填表](docs/screenshots/03-publish.jpg) |
 | **双模式剪辑（零剪映精剪）**：默认「一键粗剪」（`mlx-whisper` 离线转写 → 删口误/压停顿/全片 AI 挑连续 Hook 且避开前 30s 开场 → **AI 错别字校对** → `-16 LUFS` 烧字幕 + 可选 `16:9` 适配 + 英文 `.srt`）；切「高级动效」支持轻/中/重档位与独立剪辑 Agent 排镜头表；内置 2,656 款紧凑缩略图视觉素材库（含 124 款视频模板悬停预览）。 | **输出（out）**：6 动机备选标题（选定后自动同步各中文平台标题与 `final/上传/文案.txt`）+ **棚拍级封面工坊（macOS Vision 挑高分生动帧 + Codex `image_gen` 3:4/4:3 + 16:9 自动垫边，保留 1 秒本地版兜底）** + 分平台文案**在线编辑 / 一键复制 / 固定默认话题预设** + 内置成片播放器 + 按已登录平台勾选批量填表。 |
 
-### 03 · 运营转化闭环（漏斗 · 评论雷达 · 抖音 AI 分身）与 诚实复盘
+### 03 · 诚实复盘
 
-| | |
-|---|---|
-| ![运营转化漏斗与抖音 AI 分身](docs/screenshots/08-ops.jpg) | ![复盘与数据洞察](docs/screenshots/04-review-empty.jpg) |
-| **运营闭环**：按高意向潜客与转化率（Keep vs. Revisit）评估单条作品、评论区统计需求聚类与内联 `钩/干/问` 切换、兼容 `douyin-open-cli v1.0.11` 创作者中心回评流，以及官方托管 **抖音 AI 分身控制台**（三大端内场景独立开关 + 3 阶转化人设）。 | **零假数据与深度复盘**：尚未采集时如实空态；采集后自动做跨平台单期归并（支持手动合并/拆分）、抖音 2s 留存 / 5s 完播 / 均看 / 封面点击 / 单条涨粉体检与可视化高管周报。 |
+![复盘与数据洞察](docs/screenshots/04-review-empty.jpg)
+
+**零假数据与深度复盘**：尚未采集时如实空态；采集后自动做跨平台、发布后同龄的单条对比，并标出数据来源与更新时间。
 
 ### 04 · Obsidian 知识库与系统总览（12 平台体检 + MCP 一键接入）
 
@@ -163,7 +163,7 @@ bash scripts/install.sh
 park-studio serve
 ```
 
-> **需要多平台评论/私信、本地粉丝群与问卷转化？** 请安装独立姊妹仓库 [**`zinan92/park-studio-ops`**](https://github.com/zinan92/park-studio-ops)（`park-ops serve`），同机自动共享 `~/.park-studio/chrome-profile`，无需二次扫码。
+> **需要评论/私信、粉丝群与问卷？** 安装姊妹仓库 [**`zinan92/park-studio-ops`**](https://github.com/zinan92/park-studio-ops)，运行 `park-ops serve`，打开 `http://127.0.0.1:8794/`。同一台电脑会共用登录态并自动连接。
 
 启动后浏览器打开 `http://127.0.0.1:8792/` 即可使用。想让它**开机后台静默常驻**（不用开桌面 App 壳子，`localhost:8792` 和 MCP 永远在线）：
 
@@ -197,9 +197,11 @@ park-studio mcp install codex
 # 1. 本地打开 4 步极简版（自带内置演示云 + 本机 FFmpeg 剪辑）
 park-studio serve --host 0.0.0.0 --port 8792
 # 浏览器打开 http://127.0.0.1:8792/lite
+# 用 0.0.0.0 是为了让手机能打开扫码接收页；其他页面和接口仍只允许在这台电脑上访问
 
 # 2. 独立部署公网云端 SaaS 服务（支持账号、点数、白标合伙人 & 公测 /lite）
-park-studio cloud --with-lite --host 0.0.0.0 --port 8793
+#    PARK_CLOUD_ADMIN_TOKEN 是开通套餐、管理合伙人用的管理员令牌（请求头 X-Admin-Token）；不设置则这些接口全部关闭
+PARK_CLOUD_ADMIN_TOKEN="一串足够长的随机字符" park-studio cloud --with-lite --host 0.0.0.0 --port 8793
 
 # 3. 打包白标 macOS 本地客户端（内嵌 FFmpeg，默认启动 /lite）
 BRAND_NAME="Park Studio Lite" PARTNER_CODE="PARK" bash scripts/build-lite-client.sh
@@ -229,12 +231,31 @@ park-studio cookies import ~/Downloads/park-cookies.json
 | **选题 · 搞钱亮点 · 自动对标** | Obsidian AI 日报（自动置顶 **💰 搞钱与增长亮点**，只抽变现金额与涨粉/播放/用户增长数字）、智能对标解析（主页/口令/单条视频反查作者 + 对标/老师分类 + 抖音雪花 ID 还原真实发布时间 + 历史归档 & 每日增量自动转写拆解）、2,656 款紧凑视觉素材库与三路审稿 | 选题卡片、口播定稿、原地拆解+逐字稿、标准工程目录 |
 | **双模式剪辑 + Editroom 桥接** | 一键粗剪（`mlx-whisper` / `faster-whisper` 转写 → 删口误/压停顿/全片最多 600 句 AI 挑连续合并 Hook → **AI 字幕错别字校对** → `-16 LUFS` 渲染 + 可选 `16:9` 无裁切适配 + 英文 `.srt`）、**最后阶段可选直连 Editroom MCP（`:47920`）装配多轨时间轴供 GUI 微调并回流成片** | `faststart` 成片 `.mp4` + 帧对齐 `editSpec` + `worktable.json` |
 | **棚拍封面工坊 + 12 平台打包与发布** | **macOS Vision (`face_quality.swift`) 自动挑高分人像帧（含录屏小窗自动裁切）+ `word_breaks.swift` 智能断行 + Codex `image_gen` 棚拍 3:4/4:3 并垫 16:9**；选标题自动同步各平台并落盘 `final/上传/文案.txt`；分平台文案支持在线编辑、一键复制与默认固定话题预设；**`PlatformCLIAdapter`（`douyin-open-cli v1.0.11`）+ 按勾选已登录平台并发 CDP 填表** | 棚拍级 3 比例封面、`文案.txt`、英文图文卡、`publish.json`、提交前存档图 |
-| **运营转化闭环 & 抖音 AI 分身** | 单条作品转化效率榜（Keep vs. Revisit）、评论区高意向与需求聚类雷达（内联 `钩/干/问` 切换 + 创作者中心回评流）、官方托管 **抖音 AI 分身控制台**（AI 聊天 / 私信 / 评论区 `@` 触发三大场景独立开关 + 3 阶转化人设） | 高意向线索池、需求聚类看板、AI 分身在线配置 |
+| **经营与归因** | 客户来源关联到作品、咨询记录、凭证防重实收；评论与线索由 [Park Studio OPS](https://github.com/zinan92/park-studio-ops) 同步 | 每条作品带来的线索、咨询与实收 |
 | **全网真实复盘** | 抖音（CLI + CDP 混合合并，含 2s 留存 / 5s 完播 / 均看 / 封面点击 / 单条涨粉）、小红书、B 站、视频号、YouTube、X、公众号、LinkedIn 等真实采数；手动合并/拆分期次；可视化高管周报；`中 / EN` 双语界面 + 全站微交互与点击音效 | 同龄复盘表、留存散点图、可复制高管周报 |
 
 ---
 
+## 与 Park Studio OPS 对接
+
+| 数据 | 以谁为准 | 另一边怎么用 |
+|---|---|---|
+| 作品、发布记录 | Park Studio | OPS 给线索选择来源作品 |
+| 评论、私信、线索 | OPS | 「今天」「经营」「CEO」页显示 OPS 推来的概况与时间 |
+| 实收（登记了凭证的收款） | Park Studio | OPS 显示「实收」，与按阶段估算的「预计」分开 |
+
+- **同一台电脑**：OPS 自动读取 `~/.park-studio/link-token`，不用配置。
+- **两台电脑**：在本机运行 `park-studio serve --host 0.0.0.0`，再运行 `park-studio link` 查看令牌，把本机的局域网地址和令牌填到 OPS 的「设置 → 连接 Park Studio」。令牌以明文 HTTP 传输，请只在自己信任的网络里使用。
+- 客户用固定编号对应，重复同步不会产生重复客户；在这里改过的字段不会被覆盖，在这里删除的客户不会恢复。
+- 两个应用共用一个专用 Chrome 时会互相等待，不会同时操作页面。
+- 从没连接过 OPS 时，评论相关数字来自拆分前留下的旧数据，页面会注明。
+
+---
+
 ## 安全边界
+
+- **只在本机使用**：服务没有登录，因此只接受本机同源访问。其他网站的页面、同一网络里的其他设备都会被拒绝；例外只有凭令牌访问的手机接收页和 OPS 接口。如需放在自带登录的反向代理后面，用 `PARK_STUDIO_TRUSTED_HOSTS=域名` 放行。
+- **密钥只写不读**：API Key、飞书 Webhook 等保存在 `~/.park-studio/config.yaml`（`600` 权限），接口和页面只显示是否已保存。
 
 - **内容灵魂归人**：SOP 与 MCP 规则明确约束 Agent 绝不代写初稿、不替人拍板最终标题与发布。
 - **国内 4 家平台绝不代点最终发布**：抖音、小红书、B 站、视频号严格停在「视频已传、标题文案与话题已填、已截提交前存档图」，必须由创作者亲自核对并点击 Approve/发布。
@@ -251,7 +272,7 @@ park-studio cookies import ~/Downloads/park-cookies.json
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | `GET` | `/api/health` | 健康检查（含数据目录、Obsidian 与本地 AI 引擎探测） |
-| `GET` | `/api/bootstrap` | 一次性加载配置、KPI、流水线、SOP 状态、12 平台与全量复盘 |
+| `GET` | `/api/bootstrap` | 加载启动数据。`?sections=core,source,library,projects,env,persona` 按需取其中几块，不传则返回全部 |
 | `GET` | `/api/events` | **SSE Live Canvas 实时事件流**（MCP / API 写操作实时推送到前端） |
 | `GET` | `/api/workflow/status` | 获取当前唯一在制项、SOP 工位、每周 KPI、30 天触达与 `nextForAgent` 指令 |
 | `POST` | `/api/workflow/start` | 登记用户自己写好的选题与稿子，建立唯一在制 Item |
@@ -265,10 +286,9 @@ park-studio cookies import ~/Downloads/park-cookies.json
 | `POST` | `/api/system/open-folder` | 在本地访达/文件管理器中一键打开 `final/上传/` 打包目录 |
 | `GET/POST` | `/api/cli-adapters` · `/api/cli-adapters/{pid}/login-begin` | 查看各平台官方 CLI 能力路由状态（`douyin-open-cli v1.0.11`）与内联二维码扫码登录 |
 | `GET/POST` | `/api/ceo` · `/api/ceo/logs` | 实时读取 `Wendy.md` / `Loop Design.md` 正本、计算 4 阶 Chain of Evals 与沉淀 CEO 决策日志 |
-| `POST` | `/api/ops/comments/scan-cdp` | 只读扫描抖音创作者中心评论与评论者主页简介，自动双维分级 `S/A/B/C` 商机 |
 | `GET/POST` | `/lite` · `/api/lite/*` · `/handoff/{token}` | Park Studio Lite 极简 4 步本地剪辑引擎、无声/有声视频导入导出、本地封面与二维码手机接收页 |
-| `GET/POST` | `/cloud/api/*` | 独立云端 SaaS 服务（注册/登录/一键体验、点数账本、白标合伙人分成统计、云端拆爆款/ASR/包装） |
-| `GET/POST` | `/api/ops/overview` · `/api/ops/avatar` · `/api/ops/comments/*` | 运营转化漏斗、评论区真老板雷达与需求聚类、抖音官方 AI 分身控制台 |
+| `GET/POST` | `/cloud/api/*` | 独立云端 SaaS 服务（注册/登录/一键体验、点数账本、云端拆爆款/ASR/包装；套餐开通与合伙人管理需要管理员令牌） |
+| `GET/PUT` | `/api/link/v1/works` · `/api/link/v1/leads` | 与 Park Studio OPS 对接（Bearer 令牌） |
 | `POST` | `/api/benchmarks/accounts/resolve` · `/api/benchmarks/auto-teardown` | 智能解析主页/口令/单条视频反查作者，以及按真实发布日触发近 7 天新片自动转写与 AI 拆解 |
 | `GET/POST` | `/api/inbox` · `/api/proactive/scan` | 后台主动巡检（原片监听、每日对标同步+自动拆解、24h/72h 爆款信号）与提醒队列 |
 | `GET/POST` | `/api/editroom/status` · `/api/editroom/install-mcp` | 探测本机 Editroom 在线状态或一键写入 Editroom MCP 配置 |
@@ -285,7 +305,12 @@ park-studio cookies import ~/Downloads/park-cookies.json
 ```text
 park-studio/
 ├── src/park_studio/
-│   ├── app.py            # FastAPI 主路由（SSE / SOP / MCP / Lite / Cloud / 剪辑 / 发布 / 复盘）
+│   ├── app.py            # 应用组装：数据库、后台任务、访问防护、挂载路由
+│   ├── routes/           # HTTP 路由，按业务分文件（选题 / 剪辑 / 发布 / 复盘 / 账号 / 系统…）
+│   ├── schemas.py        # 请求体模型
+│   ├── security.py       # 只允许本机同源访问
+│   ├── link.py           # 与 Park Studio OPS 的数据接口
+│   ├── chrome_lock.py    # 专用 Chrome 的跨进程互斥锁
 │   ├── cloud_server.py   # 独立云端 SaaS（账号、点数账本、白标合伙人分成、云端 AI / 3MB 音频 ASR）
 │   ├── lite_client.py    # 面向普通用户的 4 步极简本地剪辑引擎 + 局域网/公网二维码 Phone Handoff
 │   ├── ceo_loop.py       # CEO (Loop Designer) SSoT 正本直读引擎（Wendy.md / Loop Design.md）与 Chain of Evals
@@ -297,7 +322,6 @@ park-studio/
 │   ├── events.py         # 线程安全 SSE Live Canvas 事件总线
 │   ├── editroom.py       # Editroom MCP 最后阶段桥接、在线探测与帧对齐 editSpec 编译
 │   ├── platform_cli.py   # 统一官方平台 CLI 能力路由层（适配 douyin-open-cli v1.0.11 → CDP 自动回退）
-│   ├── operations.py     # 运营转化漏斗、评论高意向与需求聚类雷达、抖音官方 AI 分身控制台
 │   ├── proactive.py      # 后台巡检引擎（原片监听、每日对标增量自动转写拆解、24h/72h 爆款信号、静默时段）
 │   ├── daemon.py         # macOS launchd 开机后台常驻守护（继承 PATH 与环境变量）
 │   ├── ai.py             # 多后端 AI 引擎（Gemini API 自动重试 / agy / Claude / Codex / API）
@@ -314,18 +338,18 @@ park-studio/
 │   └── static/           # 原生零构建前端（玻璃态下拉、实时活动进度胶囊、Web Audio 交互音效 + SSE）
 ├── desktop/macos/        # 原生 Swift WKWebView 桌面壳源码
 ├── scripts/              # 安装脚本、DMG 打包、白标 Lite 客户端打包（Mac/Win）、官网部署与截图脚本
-└── tests/                # 100 项自动化测试
+└── tests/                # 自动化测试
 ```
 
 ---
 
 ## 验证与测试
 
-仓库自带 **[100 项自动化测试](tests/)**（覆盖 20 个 MCP 工具协议、Cloud SaaS 鉴权/点数/合伙人分成、Park Studio Lite 真实 FFmpeg 有声与无声视频本地渲染 + 3 比例封面 + 手机扫码 Handoff、CEO SSoT 正本热重载与评论区真老板双维分层、SOP 状态机与 SSE 广播、并发发布与防误触守卫、以及 AI 日报搞钱增长亮点与对标自动拆解）：
+仓库自带 **[自动化测试](tests/)**，每次推送和 PR 都会在干净环境里用 Python 3.11 与 3.13 跑一遍（覆盖 20 个 MCP 工具协议、Cloud SaaS 鉴权/点数/合伙人分成、Park Studio Lite 真实 FFmpeg 有声与无声视频本地渲染 + 3 比例封面 + 手机扫码 Handoff、CEO SSoT 正本热重载、访问防护与密钥、OPS 对接、SOP 状态机与 SSE 广播、并发发布与防误触守卫、以及 AI 日报搞钱增长亮点与对标自动拆解）：
 
 ```bash
-PYTHONPATH=src python3 -m pytest -v
-# ==================== 100 passed ====================
+pip install -e ".[dev]"
+pytest
 ```
 
 ---

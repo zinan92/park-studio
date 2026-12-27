@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from park_studio import ai, app as app_mod, benchmarks, config, covers, cutter, deps
+from park_studio import ai, app as app_mod, benchmarks, config, cutter
 
 
 def test_v040_deps_check_and_onboarding_agent_roles(tmp_path: Path, monkeypatch) -> None:

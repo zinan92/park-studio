@@ -32,6 +32,8 @@
     try {
       const tok = localStorage.getItem('ps:cloudToken') || '';
       if (tok) opts.headers['Authorization'] = `Bearer ${tok}`;
+      const mine = localStorage.getItem('ps:liteProjects') || '';
+      if (mine && url.startsWith('/api/lite/')) opts.headers['X-Lite-Projects'] = mine;
     } catch (_) {}
     if (body instanceof FormData) {
       opts.body = body;
@@ -42,7 +44,14 @@
     const r = await fetch(url, opts);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.detail || data.error || `HTTP ${r.status}`);
-    if (data && data.token) {
+    if (method === 'POST' && url === '/api/lite/projects' && data.project?.id) {
+      // 公网版只列出本浏览器创建过的作品，所以要自己记住编号
+      try {
+        const ids = (localStorage.getItem('ps:liteProjects') || '').split(',').filter(Boolean);
+        localStorage.setItem('ps:liteProjects', [data.project.id, ...ids].slice(0, 40).join(','));
+      } catch (_) {}
+    }
+    if (data && data.token && url !== '/api/lite/config' && !url.endsWith('/handoff')) {
       try { localStorage.setItem('ps:cloudToken', data.token); } catch (_) {}
     }
     return data;

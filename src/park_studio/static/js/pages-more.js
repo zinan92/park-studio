@@ -174,7 +174,7 @@
           ${s.aiBackend === 'gemini-api' ? `
           <div style="padding:10px 12px;border-radius:10px;background:var(--sunk)" class="stack tight">
             <label class="sub" style="display:block">Gemini API Key（可选，留空自动读取本机环境变量 <code>GOOGLE_API_KEY</code> / <code>GEMINI_API_KEY</code>）</label>
-            <input type="password" id="geminiKeyIn" class="mono" value="${PS.esc(s.geminiApiKey || '')}" placeholder="AIza...（留空则走环境变量）">
+            <input type="password" id="geminiKeyIn" class="mono" value="" placeholder="${s.secretsSet?.geminiApiKey ? '已保存在本机（留空不变）' : 'AIza...（留空则走环境变量）'}">
           </div>` : ''}
           ${s.aiBackend === 'api' ? `
           <div style="padding:12px;border-radius:10px;background:var(--sunk)" class="stack tight">
@@ -187,7 +187,7 @@
             </div>
             <div><label class="sub" style="display:block;margin-bottom:4px">API Base URL（OpenAI 兼容接口）</label><input type="url" id="apiBaseUrlIn" class="mono" value="${PS.esc(s.apiBaseUrl || 'https://api.deepseek.com/v1')}" placeholder="https://api.deepseek.com/v1"></div>
             <div class="sys-2col">
-              <div><label class="sub" style="display:block;margin-bottom:4px">API Key（Ollama 本机可留空）</label><input type="password" id="apiKeyIn" class="mono" value="${PS.esc(s.apiKey || '')}" placeholder="sk-..."></div>
+              <div><label class="sub" style="display:block;margin-bottom:4px">API Key（Ollama 本机可留空）</label><input type="password" id="apiKeyIn" class="mono" value="" placeholder="${s.secretsSet?.apiKey ? '已保存在本机（留空不变）' : 'sk-...'}"></div>
               <div><label class="sub" style="display:block;margin-bottom:4px">API 模型名</label><input type="text" id="apiModelIn" class="mono" value="${PS.esc(s.apiModel || 'deepseek-chat')}" placeholder="deepseek-chat / gpt-4o-mini"></div>
             </div>
           </div>` : ''}
@@ -279,11 +279,12 @@
           </div>
           <div>
             <label class="sub" style="display:block;margin-bottom:4px">群机器人 Webhook（平台掉线、每日采数完成后自动提醒）</label>
-            <input type="url" id="fsHook" value="${PS.esc(d.feishuWebhook)}" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/...">
+            <input type="url" id="fsHook" value="" placeholder="${s.secretsSet?.feishuWebhook ? '已保存在本机（留空不变）' : 'https://open.feishu.cn/open-apis/bot/v2/hook/...'}">
           </div>
           <div class="row">
             <button class="btn primary s" id="fsTest">测试发送</button>
             <button class="btn s" id="fsSave">保存</button>
+            ${s.secretsSet?.feishuWebhook ? '<button class="btn ghost s" id="fsClear">断开</button>' : ''}
             <span class="sub">保存后立即生效，不用重启</span>
           </div>
         </div>
@@ -507,13 +508,24 @@
       PS.pages.settings();
     });
     main.querySelector('#fsSave').onclick = async () => {
-      d.feishuWebhook = main.querySelector('#fsHook').value.trim();
-      d.feishuEnabled = !!d.feishuWebhook;
-      await PS.api('PUT', '/api/settings', { feishuWebhook: d.feishuWebhook, feishuEnabled: d.feishuEnabled }).catch(() => {});
-      PS.save();
-      PS.toast('飞书配置已写入 ~/.park-studio/config.yaml', 'good');
+      const hook = main.querySelector('#fsHook').value.trim();
+      if (!hook && !s.secretsSet?.feishuWebhook) return PS.toast('请先填写 Webhook', 'warn');
+      try {
+        const res = await PS.api('PUT', '/api/settings', { feishuWebhook: hook, feishuEnabled: true });
+        PS.applyConfig(res.config);
+        PS.save();
+        PS.toast('飞书配置已写入 ~/.park-studio/config.yaml', 'good');
+      } catch (err) { return PS.toast(err.message || '保存失败', 'warn'); }
       PS.pages.settings();
     };
+    main.querySelector('#fsClear')?.addEventListener('click', async () => {
+      try {
+        PS.applyConfig((await PS.api('PUT', '/api/settings', { feishuWebhook: null, feishuEnabled: false })).config);
+        PS.save();
+        PS.toast('已断开飞书并删除 Webhook', 'good');
+        PS.pages.settings();
+      } catch (err) { PS.toast(err.message || '断开失败', 'warn'); }
+    });
     main.querySelectorAll('[data-aib]').forEach(b => b.onclick = async () => {
       s.aiBackend = b.dataset.aib;
       await PS.api('PUT', '/api/settings', { aiBackend: s.aiBackend }).catch(() => {});
@@ -547,9 +559,11 @@
         aiModel: main.querySelector('#aiModelIn')?.value.trim() ?? s.aiModel,
       };
       if (main.querySelector('#apiBaseUrlIn')) payload.apiBaseUrl = main.querySelector('#apiBaseUrlIn').value.trim();
-      if (main.querySelector('#apiKeyIn')) payload.apiKey = main.querySelector('#apiKeyIn').value.trim();
+      const typedApiKey = main.querySelector('#apiKeyIn')?.value.trim();
+      if (typedApiKey) payload.apiKey = typedApiKey;
       if (main.querySelector('#apiModelIn')) payload.apiModel = main.querySelector('#apiModelIn').value.trim();
-      if (main.querySelector('#geminiKeyIn')) payload.geminiApiKey = main.querySelector('#geminiKeyIn').value.trim();
+      const typedGeminiKey = main.querySelector('#geminiKeyIn')?.value.trim();
+      if (typedGeminiKey) payload.geminiApiKey = typedGeminiKey;
       try {
         const r = await PS.api('POST', '/api/ai/test', payload);
         if (statusEl) {
@@ -569,9 +583,7 @@
     main.querySelector('#saveAiCfg').onclick = async () => {
       s.aiModel = main.querySelector('#aiModelIn').value.trim();
       if (main.querySelector('#apiBaseUrlIn')) s.apiBaseUrl = main.querySelector('#apiBaseUrlIn').value.trim();
-      if (main.querySelector('#apiKeyIn')) s.apiKey = main.querySelector('#apiKeyIn').value.trim();
       if (main.querySelector('#apiModelIn')) s.apiModel = main.querySelector('#apiModelIn').value.trim();
-      if (main.querySelector('#geminiKeyIn')) s.geminiApiKey = main.querySelector('#geminiKeyIn').value.trim();
       s.cutAgentModel = main.querySelector('#cutModelIn').value.trim();
       s.cutAgentCmd = main.querySelector('#cutCmdIn').value.trim();
       s.cutAgentAllowExec = !!main.querySelector('#cutAllowExecIn')?.checked;
@@ -587,9 +599,9 @@
           aiBackend: s.aiBackend,
           aiModel: s.aiModel,
           apiBaseUrl: s.apiBaseUrl,
-          apiKey: s.apiKey,
+          apiKey: main.querySelector('#apiKeyIn')?.value.trim() || '',
           apiModel: s.apiModel,
-          geminiApiKey: s.geminiApiKey,
+          geminiApiKey: main.querySelector('#geminiKeyIn')?.value.trim() || '',
           cutAgentBackend: s.cutAgentBackend || 'inherit',
           cutAgentModel: s.cutAgentModel,
           cutAgentCmd: s.cutAgentCmd,
@@ -604,8 +616,8 @@
         });
         await PS.syncFromBackend();
         PS.toast('全局与独立剪辑 Agent 配置已写入 ~/.park-studio/config.yaml ✓', 'good');
-      } catch {
-        PS.toast('本地配置已保存', 'good');
+      } catch (err) {
+        return PS.toast(`没有保存：${err.message || '无法连接本机后端'}`, 'warn');
       }
       PS.save(); PS.pages.settings();
     };
@@ -862,7 +874,7 @@
     const STAGES = ['新线索', '已约时间', '已成交', '已暂停'];
     const totalAmt = list.filter(c => c.stage === '已成交').reduce((a, c) => a + (Number(c.amount) || 0), 0);
 
-    const main = PS.shell('clients', [['运营', '#ops'], ['咨询客户 CRM', '#clients']], `
+    const main = PS.shell('clients', [['经营', '#business'], ['咨询客户 CRM', '#clients']], `
       <div class="ph">
         <div>
           <h1>咨询客户 CRM</h1>
@@ -1365,22 +1377,4 @@
       } catch (err) { PS.toast(err.message || '保存失败', 'warn'); }
     });
   };
-
-  // 运营模块已拆分为独立开源仓库 zinan92/park-studio-ops（与 Park Studio 共享 ~/.park-studio/chrome-profile）
-  PS.pages.ops = function () {
-    PS.shell('business', [['经营', '#business'], ['多平台运营', '#ops']], `
-      <section class="card stack" style="max-width:680px;margin:24px auto;text-align:center;padding:32px 24px">
-        <h2 style="margin:0">多平台运营中控已拆分为独立仓库</h2>
-        <p class="sub" style="margin:6px 0 14px;line-height:1.7">
-          评论/私信聚合、本地粉丝群追踪、每日 AI 日报群发与需求问卷回流现已独立为 <b>Park Studio OPS</b>，
-          自动共享本机 <code>~/.park-studio/chrome-profile</code> 登录态，无需二次扫码。
-        </p>
-        <div class="row" style="justify-content:center;gap:10px;flex-wrap:wrap">
-          <a class="btn primary" href="https://github.com/zinan92/park-studio-ops" target="_blank" rel="noopener">打开 park-studio-ops ↗</a>
-          <a class="btn" href="#business">返回经营账本</a>
-        </div>
-      </section>
-    `, 'mid');
-  };
-  PS.pages['ops-avatar'] = PS.pages.ops;
 })();
